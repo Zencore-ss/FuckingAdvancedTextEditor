@@ -1,0 +1,282 @@
+#include "buffer.h"
+#include "config.h"
+#include "nanorc.h"
+#include "render.h"
+#include "palette.h"
+#include <ncurses.h>
+#include <glob.h>
+#include <locale.h>
+#include <vector>
+#include <string>
+
+static std::vector<Syntax> g_syntaxes;
+
+static void reload_nanorc(const Config& cfg) {
+    g_syntaxes.clear();
+    if (!cfg.syntax_on) return;
+    if (cfg.nanorc_path.find('*') != std::string::npos) {
+        glob_t g{};
+        if (glob(cfg.nanorc_path.c_str(), 0, nullptr, &g) == 0) {
+            for (size_t i = 0; i < g.gl_pathc; ++i) {
+                auto s = load_nanorc(g.gl_pathv[i]);
+                for (auto& x : s) g_syntaxes.push_back(std::move(x));
+            }
+            globfree(&g);
+        }
+    } else {
+        g_syntaxes = load_nanorc(cfg.nanorc_path);
+    }
+}
+
+static bool prompt_line(const std::string& label, std::string& out) {
+    int H, W; getmaxyx(stdscr, H, W);
+    int y = H - 2;
+    int p = get_pair(NAVI_PEACH, NAVI_BASE);
+    out.clear();
+    while (true) {
+        attron(COLOR_PAIR(p));
+        mvhline(y, 0, ' ', W);
+        mvaddstr(y, 0, (label + out).c_str());
+        attroff(COLOR_PAIR(p));
+        move(y, std::min<int>(label.size() + out.size(), W - 1));
+        refresh();
+
+        int ch = getch();
+        if (ch == 27) return false;
+        if (ch == '\n' || ch == '\r') return true;
+        if (ch == KEY_BACKSPACE || ch == 127 || ch == 8) {
+            if (!out.empty()) out.pop_back();
+        } else if (ch >= 32 && ch < 127) {
+            out += (char)ch;
+        }
+    }
+}
+
+static void config_menu(Config& cfg) {
+    int H, W; getmaxyx(stdscr, H, W);
+    int mw = 52, mh = 12;
+    int my = (H - mh) / 2, mx = (W - mw) / 2;
+
+    WINDOW* win = newwin(mh, mw, my, mx);
+    keypad(win, TRUE);
+
+    const char* items[] = {
+        "Tab width",
+        "Line numbers",
+        "Auto-indent",
+        "Syntax highlighting",
+        "Reload nanorc",
+        "Save settings",
+        "Close",
+    };
+    const int N = 7;
+    int sel = 0;
+
+    bool running = true;
+    while (running) {
+        wbkgd(win, COLOR_PAIR(get_pair(NAVI_TEXT, NAVI_SURFACE)));
+        werase(win);
+        box(win, 0, 0);
+
+        int title_pair = get_pair(NAVI_MAUVE, NAVI_SURFACE);
+        wattron(win, COLOR_PAIR(title_pair) | A_BOLD);
+        mvwaddstr(win, 0, 2, " navi settings ");
+        wattroff(win, COLOR_PAIR(title_pair) | A_BOLD);
+
+        for (int i = 0; i < N; ++i) {
+            int pair = (i == sel)
+                ? get_pair(NAVI_BASE, NAVI_LAVENDER)
+                : get_pair(NAVI_TEXT, NAVI_SURFACE);
+            wattron(win, COLOR_PAIR(pair));
+            std::string label = (i == sel) ? "▶ " : "  ";
+            label += items[i];
+            while ((int)label.size() < mw - 2) label += ' ';
+            mvwaddnstr(win, i + 2, 1, label.c_str(), mw - 2);
+            wattroff(win, COLOR_PAIR(pair));
+
+            std::string val;
+            if (i == 0) val = std::to_string(cfg.tab_width);
+            if (i == 1) val = cfg.line_numbers ? "[on]" : "[off]";
+            if (i == 2) val = cfg.auto_indent  ? "[on]" : "[off]";
+            if (i == 3) val = cfg.syntax_on    ? "[on]" : "[off]";
+            if (!val.empty()) {
+                int vp = get_pair(NAVI_TEAL, NAVI_SURFACE);
+                wattron(win, COLOR_PAIR(vp) | A_BOLD);
+                mvwaddstr(win, i + 2, mw - 2 - (int)val.size(), val.c_str());
+                wattroff(win, COLOR_PAIR(vp) | A_BOLD);
+            }
+        }
+        wrefresh(win);
+
+        int ch = wgetch(win);
+        if (ch == 27 || ch == 'q') running = false;
+        else if (ch == KEY_UP)   sel = (sel - 1 + N) % N;
+        else if (ch == KEY_DOWN) sel = (sel + 1) % N;
+        else if (ch == KEY_LEFT || ch == KEY_RIGHT) {
+            if (sel == 0) {
+                cfg.tab_width += (ch == KEY_RIGHT ? 1 : -1);
+                if (cfg.tab_width < 1)  cfg.tab_width = 1;
+                if (cfg.tab_width > 16) cfg.tab_width = 16;
+            }
+        }
+        else if (ch == '\n' || ch == KEY_ENTER) {
+            switch (sel) {
+            case 1: cfg.line_numbers = !cfg.line_numbers; break;
+            case 2: cfg.auto_indent  = !cfg.auto_indent;  break;
+            case 3: cfg.syntax_on    = !cfg.syntax_on;    break;
+            case 4: reload_nanorc(cfg); break;
+            case 5: save_config(cfg);   break;
+            case 6: running = false;    break;
+            }
+        }
+    }
+    delwin(win);
+}
+
+int main(int argc, char** argv) {
+    setlocale(LC_ALL, "");
+    initscr();
+    cbreak();
+    noecho();
+    keypad(stdscr, TRUE);
+    set_escdelay(25);
+    curs_set(1);
+    palette_init();
+    bkgd(COLOR_PAIR(get_pair(NAVI_TEXT, NAVI_BASE)));
+
+    Buffer buf;
+    if (argc > 1 && !buf.load(argv[1]))
+        buf.filename = argv[1];
+
+    Config cfg = load_config();
+    reload_nanorc(cfg);
+
+    Mode mode = MODE_INSERT;
+    std::string message = "Welcome to navi  ·  ^S save  ·  ^X exit  ·  F2 config";
+    std::string prompt;
+
+    bool running = true;
+    while (running) {
+        int H, W; getmaxyx(stdscr, H, W);
+        int edit_h = H - 3;
+        if (buf.cy < buf.top) buf.top = buf.cy;
+        if (buf.cy >= buf.top + edit_h) buf.top = buf.cy - edit_h + 1;
+
+        const Syntax* active = cfg.syntax_on
+            ? pick_syntax(g_syntaxes, buf.filename) : nullptr;
+
+        render_draw(buf, cfg, active, mode, prompt, message);
+        prompt.clear();
+
+        int ch = getch();
+        if (ch == KEY_F(2)) { config_menu(cfg); reload_nanorc(cfg);
+                              message = "Settings updated"; continue; }
+        if (ch == KEY_RESIZE) continue;
+
+        if (mode == MODE_INSERT) {
+            if (ch == 27) { mode = MODE_NORMAL; message = "-- NORMAL --"; continue; }
+            if (ch == 19) {                                    // ^S
+                if (buf.filename.empty()) {
+                    std::string name;
+                    if (prompt_line("Save as: ", name) && !name.empty())
+                        buf.save(name);
+                } else buf.save();
+                message = "Saved " + buf.filename;
+                continue;
+            }
+            if (ch == 24) {                                    // ^X
+                if (buf.modified) {
+                    int ch2 = getch();
+                    if (ch2 == 24) running = false;
+                    else message = "Not saved (^X again to force quit)";
+                    continue;
+                }
+                running = false; continue;
+            }
+            if (ch == 11) { buf.cut_line();   message = "Line cut";   continue; }
+            if (ch == 21) { buf.paste_clip(); message = "Pasted";     continue; }
+            if (ch == 6)  {                                    // ^F
+                std::string q;
+                if (prompt_line("Search: ", q) && !q.empty()) {
+                    for (int i = 0; i < buf.num_lines(); ++i) {
+                        int ln = (buf.cy + i) % buf.num_lines();
+                        auto pos = buf.lines[ln].find(q);
+                        if (pos != std::string::npos) {
+                            buf.cy = ln; buf.cx = (int)pos;
+                            break;
+                        }
+                    }
+                }
+                continue;
+            }
+            if      (ch == KEY_UP)     buf.move_up();
+            else if (ch == KEY_DOWN)   buf.move_down();
+            else if (ch == KEY_LEFT)   buf.move_left();
+            else if (ch == KEY_RIGHT)  buf.move_right();
+            else if (ch == KEY_HOME)   buf.move_line_start();
+            else if (ch == KEY_END)    buf.move_line_end();
+            else if (ch == KEY_PPAGE)  for (int i = 0; i < edit_h; ++i) buf.move_up();
+            else if (ch == KEY_NPAGE)  for (int i = 0; i < edit_h; ++i) buf.move_down();
+            else if (ch == KEY_BACKSPACE || ch == 127 || ch == 8) buf.backspace();
+            else if (ch == KEY_DC)     buf.delete_char();
+            else if (ch == '\t')       for (int i = 0; i < cfg.tab_width; ++i)
+                                           buf.insert_char(' ');
+            else if (ch >= 32 && ch < 127) buf.insert_char(ch);
+            else if (ch == '\n' || ch == '\r') buf.insert_newline();
+        }
+        else if (mode == MODE_NORMAL) {
+            switch (ch) {
+            case 'i': mode = MODE_INSERT; message = "-- INSERT --"; break;
+            case 'a': buf.move_right();     mode = MODE_INSERT; break;
+            case 'A': buf.move_line_end();  mode = MODE_INSERT; break;
+            case 'I': buf.move_line_start();mode = MODE_INSERT; break;
+            case 'o': buf.move_line_end();  buf.insert_newline();
+                      mode = MODE_INSERT; break;
+            case 'O': buf.move_line_start();buf.insert_newline();
+                      buf.move_up();        mode = MODE_INSERT; break;
+            case 'h': buf.move_left();      break;
+            case 'j': buf.move_down();      break;
+            case 'k': buf.move_up();        break;
+            case 'l': buf.move_right();     break;
+            case 'w': buf.move_word_right();break;
+            case 'b': buf.move_word_left(); break;
+            case '0': buf.move_line_start();break;
+            case '$': buf.move_line_end();  break;
+            case 'G': buf.move_file_end();  break;
+            case 'g': { int c2 = getch(); if (c2 == 'g') buf.move_file_start(); } break;
+            case 'x': buf.delete_char();    break;
+            case 'd': { int c2 = getch(); if (c2 == 'd') buf.cut_line(); } break;
+            case 'y': { int c2 = getch(); if (c2 == 'y')
+                            buf.clipboard = buf.line(); } break;
+            case 'p': buf.paste_clip();     break;
+            case 'u': message = "Undo not yet implemented"; break;
+            case ':': {
+                std::string cmd;
+                if (prompt_line(":", cmd)) {
+                    if      (cmd == "q")  running = false;
+                    else if (cmd == "w")  { if (!buf.filename.empty()) buf.save(); }
+                    else if (cmd == "wq" || cmd == "x") {
+                        if (!buf.filename.empty()) buf.save();
+                        running = false;
+                    } else if (cmd == "config") config_menu(cfg);
+                    else if (!cmd.empty() && cmd[0] == '/') {
+                        std::string q = cmd.substr(1);
+                        for (int i = 0; i < buf.num_lines(); ++i) {
+                            int ln = (buf.cy + i) % buf.num_lines();
+                            auto pos = buf.lines[ln].find(q);
+                            if (pos != std::string::npos) {
+                                buf.cy = ln; buf.cx = (int)pos; break;
+                            }
+                        }
+                    }
+                }
+                break;
+            }
+            }
+        }
+    }
+
+    endwin();
+    save_config(cfg);
+    return 0;
+}

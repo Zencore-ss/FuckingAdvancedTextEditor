@@ -1,0 +1,100 @@
+#include "nanorc.h"
+#include "palette.h"
+#include <fstream>
+#include <sstream>
+#include <iomanip>
+
+static std::regex compile_ere(const std::string& s) {
+    try {
+        return std::regex(s, std::regex::extended | std::regex::optimize);
+    } catch (...) {
+        return std::regex("$^");   // never matches
+    }
+}
+
+static std::string unquote(const std::string& s) {
+    if (s.size() >= 2 && s.front() == '"' && s.back() == '"')
+        return s.substr(1, s.size() - 2);
+    return s;
+}
+
+static void parse_color_spec(const std::string& spec, ColorRule& cr) {
+    std::vector<std::string> parts;
+    std::string cur;
+    for (char c : spec) {
+        if (c == ',') { parts.push_back(cur); cur.clear(); }
+        else cur += c;
+    }
+    parts.push_back(cur);
+
+    std::vector<std::string> colors;
+    for (auto& p : parts) {
+        if (p == "bright") cr.bold = true;
+        else if (p == "bold") cr.bold = true;
+        else if (p == "italic") cr.italic = true;
+        else colors.push_back(p);
+    }
+    if (colors.size() >= 1) {
+        bool br;
+        cr.fg = color_from_name(colors[0], br);
+        if (br) cr.bold = true;
+    }
+    cr.bg = colors.size() >= 2 ? color_from_name(colors[1], *new bool)
+                               : -1;
+}
+
+std::vector<Syntax> load_nanorc(const std::string& path) {
+    std::vector<Syntax> out;
+    std::ifstream f(path);
+    if (!f) return out;
+
+    std::string line;
+    Syntax* cur = nullptr;
+    while (std::getline(f, line)) {
+        size_t a = line.find_first_not_of(" \t\r");
+        if (a == std::string::npos) continue;
+        line = line.substr(a);
+        if (line.empty() || line[0] == '#') continue;
+
+        std::istringstream iss(line);
+        std::string cmd;
+        iss >> cmd;
+
+        if (cmd == "syntax") {
+            Syntax s;
+            iss >> std::quoted(s.name);
+            std::string frx;
+            if (iss >> std::quoted(frx)) {
+                s.file_re = compile_ere(frx);
+                s.has_file_re = true;
+            }
+            out.push_back(std::move(s));
+            cur = &out.back();
+        } else if (cmd == "color" && cur) {
+            std::string spec;
+            if (!(iss >> spec)) continue;
+            std::string rx;
+            std::getline(iss, rx);
+            size_t a2 = rx.find_first_not_of(" \t");
+            if (a2 == std::string::npos) continue;
+            rx = unquote(rx.substr(a2));
+
+            ColorRule cr;
+            parse_color_spec(spec, cr);
+            cr.re = compile_ere(rx);
+            cur->rules.push_back(std::move(cr));
+        }
+        // include / header / magic / linter / formatter ignored for now
+    }
+    return out;
+}
+
+const Syntax* pick_syntax(const std::vector<Syntax>& syns,
+                          const std::string& filename) {
+    for (const auto& s : syns)
+        if (s.has_file_re && !filename.empty() &&
+            std::regex_search(filename, s.file_re)) return &s;
+    for (const auto& s : syns)
+        if (s.name == "default") return &s;
+    return nullptr;
+}

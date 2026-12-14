@@ -1,0 +1,31 @@
+#pragma once
+#include <string>
+#include <vector>
+
+struct Buffer {
+    std::vector<std::string> lines{""};
+    int  cy = 0, cx = 0;    // cursor (line, byte col)
+    int  top = 0;           // scroll
+    bool modified = false;
+    std::string filename;
+    std::string clipboard;
+
+    std::string& line() { return lines[cy]; }
+    int  num_lines() const { return (int)lines.size(); }
+
+    bool load(const std::string& path);
+    bool save(const std::string& path = "");
+
+    void insert_char(int ch);
+    void insert_newline();
+    void backspace();
+    void delete_char();
+    void cut_line();
+    void paste_clip();
+
+    void move_up();    void move_down();
+    void move_left();  void move_right();
+    void move_word_left(); void move_word_right();
+    void move_line_start(); void move_line_end();
+    void move_file_start(); void move_file_end();
+};

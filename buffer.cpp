@@ -1,0 +1,144 @@
+#include "buffer.h"
+#include <fstream>
+#include <cstdio>
+
+bool Buffer::load(const std::string& path) {
+    std::ifstream f(path);
+    if (!f) return false;
+    lines.clear();
+    std::string l;
+    while (std::getline(f, l)) {
+        if (!l.empty() && l.back() == '\r') l.pop_back();
+        lines.push_back(l);
+    }
+    if (lines.empty()) lines.push_back("");
+    filename = path;
+    cy = cx = top = 0;
+    modified = false;
+    return true;
+}
+
+bool Buffer::save(const std::string& path) {
+    std::string target = path.empty() ? filename : path;
+    if (target.empty()) return false;
+    std::string tmp = target + ".navi.tmp";
+    {
+        std::ofstream f(tmp);
+        if (!f) return false;
+        for (size_t i = 0; i < lines.size(); ++i) {
+            f << lines[i];
+            if (i + 1 < lines.size()) f << '\n';
+        }
+    }
+    if (std::rename(tmp.c_str(), target.c_str()) != 0) {
+        std::remove(tmp.c_str());
+        return false;
+    }
+    filename = target;
+    modified = false;
+    return true;
+}
+
+void Buffer::insert_char(int ch) {
+    if (ch == '\n' || ch == '\r') { insert_newline(); return; }
+    std::string& l = line();
+    if (cx > (int)l.size()) cx = l.size();
+    l.insert(l.begin() + cx, (char)ch);
+    cx++;
+    modified = true;
+}
+
+void Buffer::insert_newline() {
+    std::string& l = line();
+    if (cx > (int)l.size()) cx = l.size();
+    std::string right = l.substr(cx);
+    l = l.substr(0, cx);
+    lines.insert(lines.begin() + cy + 1, right);
+    cy++;
+    cx = 0;
+    modified = true;
+}
+
+void Buffer::backspace() {
+    if (cx > 0) {
+        line().erase(cx - 1, 1);
+        cx--;
+        modified = true;
+    } else if (cy > 0) {
+        cx = (int)lines[cy - 1].size();
+        lines[cy - 1] += lines[cy];
+        lines.erase(lines.begin() + cy);
+        cy--;
+        modified = true;
+    }
+}
+
+void Buffer::delete_char() {
+    std::string& l = line();
+    if (cx < (int)l.size()) {
+        l.erase(cx, 1);
+        modified = true;
+    } else if (cy + 1 < (int)lines.size()) {
+        lines[cy] += lines[cy + 1];
+        lines.erase(lines.begin() + cy + 1);
+        modified = true;
+    }
+}
+
+void Buffer::cut_line() {
+    clipboard = lines[cy];
+    if (lines.size() == 1) {
+        lines[0].clear();
+        cx = 0;
+        modified = true;
+        return;
+    }
+    lines.erase(lines.begin() + cy);
+    if (cy >= (int)lines.size()) cy = lines.size() - 1;
+    cx = 0;
+    modified = true;
+}
+
+void Buffer::paste_clip() {
+    if (clipboard.empty()) return;
+    lines.insert(lines.begin() + cy + 1, clipboard);
+    cy++;
+    cx = 0;
+    modified = true;
+}
+
+void Buffer::move_up() {
+    if (cy > 0) cy--;
+    if (cx > (int)line().size()) cx = line().size();
+}
+void Buffer::move_down() {
+    if (cy + 1 < (int)lines.size()) cy++;
+    if (cx > (int)line().size()) cx = line().size();
+}
+void Buffer::move_left() {
+    if (cx > 0) cx--;
+    else if (cy > 0) { cy--; cx = line().size(); }
+}
+void Buffer::move_right() {
+    if (cx < (int)line().size()) cx++;
+    else if (cy + 1 < (int)lines.size()) { cy++; cx = 0; }
+}
+void Buffer::move_word_left() {
+    if (cx == 0) { if (cy > 0) { cy--; cx = line().size(); } return; }
+    std::string& l = line();
+    while (cx > 0 && l[cx - 1] == ' ') cx--;
+    while (cx > 0 && l[cx - 1] != ' ') cx--;
+}
+void Buffer::move_word_right() {
+    std::string& l = line();
+    if (cx >= (int)l.size()) {
+        if (cy + 1 < (int)lines.size()) { cy++; cx = 0; }
+        return;
+    }
+    while (cx < (int)l.size() && l[cx] != ' ') cx++;
+    while (cx < (int)l.size() && l[cx] == ' ') cx++;
+}
+void Buffer::move_line_start() { cx = 0; }
+void Buffer::move_line_end()   { cx = line().size(); }
+void Buffer::move_file_start() { cy = cx = 0; }
+void Buffer::move_file_end()   { cy = lines.size() - 1; cx = line().size(); }0
