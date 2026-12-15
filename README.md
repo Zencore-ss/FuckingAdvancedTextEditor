@@ -19,8 +19,9 @@ cohesive pastel color palette.
 - `:e <file>` to open another file, `:e!` to discard and reload
 - `:syntax on|off` to toggle highlighting at runtime
 - `:help` - scrollable key-binding cheat sheet
-- Mouse support: click to position the cursor, wheel to scroll (disabled on
-  Termux, so taps summon the soft keyboard as usual)
+- Mouse support: click to position the cursor, wheel to scroll (opt in/out
+  via the settings menu; off by default on Termux, so taps summon the soft
+  keyboard as usual)
 - File type shown in the status bar (e.g. `[c]`, `[python]`)
 - Works on Termux, konsole, xterm, desktop Linux, macOS
 
@@ -90,6 +91,7 @@ when you save settings from the F2 menu). Options:
     line_numbers  0 or 1, default 1
     auto_indent   0 or 1, default 1
     syntax_on     0 or 1, default 1
+    mouse         0 or 1, default 1 (0 on Termux)
     nanorc        glob path of syntax files, default <syntax dir>/*.nanorc
 
 navi finds the bundled `syntax/` directory relative to the binary
