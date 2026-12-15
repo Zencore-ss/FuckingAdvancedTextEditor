@@ -123,7 +123,7 @@ void render_draw(const Buffer& buf, const Config& cfg,
     attron(COLOR_PAIR(help_pair));
     mvhline(help_y, 0, ' ', W);
     const char* help =
-        " ^S Save   ^X Exit   ^K Cut   ^U Paste   ^F Find   F2 Config   Esc Normal ";
+        " ^S Save   ^X Exit   ^K Cut   ^U Paste   ^F Find   Esc+C Config  Esc Normal ";
     mvaddnstr(help_y, 0, help, W);
     attroff(COLOR_PAIR(help_pair));
 
