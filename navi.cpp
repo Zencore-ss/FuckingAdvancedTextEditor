@@ -52,6 +52,17 @@ static bool prompt_line(const std::string& label, std::string& out) {
     }
 }
 
+static void inherit_indent(Buffer& buf, const Config& cfg, int src_line) {
+    if (!cfg.auto_indent) return;
+    if (src_line < 0 || src_line >= buf.num_lines()) return;
+    std::string indent;
+    for (char c : buf.lines[src_line]) {
+        if (c == ' ' || c == '\t') indent += c;
+        else break;
+    }
+    for (char c : indent) buf.insert_char(c);
+}
+
 static void config_menu(Config& cfg) {
     int H, W; getmaxyx(stdscr, H, W);
     int mw = 52, mh = 12;
@@ -222,7 +233,10 @@ int main(int argc, char** argv) {
             else if (ch == '\t')       for (int i = 0; i < cfg.tab_width; ++i)
                                            buf.insert_char(' ');
             else if (ch >= 32 && ch < 127) buf.insert_char(ch);
-            else if (ch == '\n' || ch == '\r') buf.insert_newline();
+            else if (ch == '\n' || ch == '\r') {
+                buf.insert_newline();
+                inherit_indent(buf, cfg, buf.cy - 1);
+            }
         }
         else if (mode == MODE_NORMAL) {
             switch (ch) {
@@ -231,9 +245,12 @@ int main(int argc, char** argv) {
             case 'A': buf.move_line_end();  mode = MODE_INSERT; break;
             case 'I': buf.move_line_start();mode = MODE_INSERT; break;
             case 'o': buf.move_line_end();  buf.insert_newline();
+                      inherit_indent(buf, cfg, buf.cy - 1);
                       mode = MODE_INSERT; break;
             case 'O': buf.move_line_start();buf.insert_newline();
-                      buf.move_up();        mode = MODE_INSERT; break;
+                      buf.move_up();
+                      inherit_indent(buf, cfg, buf.cy + 1);
+                      buf.move_line_end();  mode = MODE_INSERT; break;
             case 'h': buf.move_left();      break;
             case 'j': buf.move_down();      break;
             case 'k': buf.move_up();        break;
