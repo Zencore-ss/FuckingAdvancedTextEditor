@@ -76,7 +76,7 @@ static bool prompt_line(const std::string& label, std::string& out) {
         refresh();
 
         int ch = getch();
-        if (ch == 27) return false;
+        if (ch == 27 || ch == 3) return false;
         if (ch == '\n' || ch == '\r') return true;
         if (ch == KEY_BACKSPACE || ch == 127 || ch == 8) {
             if (!out.empty()) out.pop_back();
@@ -136,7 +136,7 @@ static void show_help() {
         "  :config         Settings menu",
         "  :help           This help",
         "",
-        "q or Esc closes help. j/k scroll.",
+        "q or Esc closes help. j/k scroll. ^C cancels.",
     };
 
     int H, W; getmaxyx(stdscr, H, W);
@@ -174,7 +174,7 @@ static void show_help() {
         wrefresh(win);
 
         int ch = wgetch(win);
-        if (ch == 27 || ch == 'q') running = false;
+        if (ch == 27 || ch == 'q' || ch == 3) running = false;
         else if (ch == KEY_UP || ch == 'k') { if (top > 0) top--; }
         else if (ch == KEY_DOWN || ch == 'j') { if (top < maxtop) top++; }
         else if (ch == KEY_PPAGE) { top -= wh - 3; if (top < 0) top = 0; }
@@ -244,7 +244,7 @@ static void config_menu(Config& cfg) {
         wrefresh(win);
 
         int ch = wgetch(win);
-        if (ch == 27 || ch == 'q') running = false;
+        if (ch == 27 || ch == 'q' || ch == 3) running = false;
         else if (ch == KEY_UP)   sel = (sel - 1 + N) % N;
         else if (ch == KEY_DOWN) sel = (sel + 1) % N;
         else if (ch == KEY_LEFT || ch == KEY_RIGHT) {
