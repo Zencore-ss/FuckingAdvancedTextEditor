@@ -266,6 +266,7 @@ int main(int argc, char** argv) {
     raw();
     noecho();
     keypad(stdscr, TRUE);
+    mousemask(ALL_MOUSE_EVENTS | REPORT_MOUSE_POSITION, nullptr);
     set_escdelay(25);
     curs_set(1);
     palette_init();
@@ -299,6 +300,34 @@ int main(int argc, char** argv) {
         if (ch == KEY_F(2)) { config_menu(cfg); reload_nanorc(cfg);
                               message = "Settings updated"; continue; }
         if (ch == KEY_RESIZE) continue;
+
+        if (ch == KEY_MOUSE) {
+            MEVENT ev;
+            if (getmouse(&ev) == OK) {
+                int gutter = cfg.line_numbers ? 6 : 0;
+                if (ev.bstate & (BUTTON1_PRESSED | BUTTON1_RELEASED | BUTTON1_CLICKED)) {
+                    if (ev.y >= 0 && ev.y < edit_h) {
+                        int line_i = buf.top + ev.y;
+                        if (line_i >= 0 && line_i < buf.num_lines()) {
+                            buf.cy = line_i;
+                            int cx = ev.x - gutter;
+                            if (cx < 0) cx = 0;
+                            if (cx > (int)buf.lines[line_i].size())
+                                cx = (int)buf.lines[line_i].size();
+                            buf.cx = cx;
+                        }
+                    }
+                }
+                else if (ev.bstate & BUTTON4_PRESSED) {
+                    for (int i = 0; i < 3 && buf.cy > 0; ++i) buf.move_up();
+                }
+                else if (ev.bstate & BUTTON5_PRESSED) {
+                    for (int i = 0; i < 3 && buf.cy + 1 < buf.num_lines(); ++i)
+                        buf.move_down();
+                }
+            }
+            continue;
+        }
 
         if (mode == MODE_INSERT) {
             if (ch == 27) { mode = MODE_NORMAL; message = "-- NORMAL --"; continue; }
