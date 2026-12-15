@@ -60,6 +60,7 @@ Normal mode:
     gg   File start    G    File end      x    Delete char
     dd   Cut line      yy   Copy line     p    Paste
     u    Undo          ^R   Redo
+    ^S   Save          ^X   Exit          ^F   Find
     n    Next match    N    Previous match
     C    Config menu   H    Help (also F2)
     :w   Save          :q   Quit          :wq  Save + quit

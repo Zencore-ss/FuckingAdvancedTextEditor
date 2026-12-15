@@ -122,6 +122,7 @@ static void show_help() {
         "  p               Paste line",
         "  u               Undo",
         "  ^R              Redo",
+        "  ^S ^X ^F        Save / Exit / Search (work here too)",
         "  n N             Next / previous search match",
         "  C               Settings menu (also F2)",
         "  H               Help",
@@ -392,6 +393,30 @@ int main(int argc, char** argv) {
         }
         else if (mode == MODE_NORMAL) {
             switch (ch) {
+            case 19:
+                if (buf.filename.empty()) {
+                    std::string name;
+                    if (prompt_line("Save as: ", name) && !name.empty())
+                        buf.save(name);
+                } else buf.save();
+                message = "Saved " + buf.filename;
+                break;
+            case 24:
+                if (buf.modified) {
+                    int ch2 = getch();
+                    if (ch2 == 24) running = false;
+                    else message = "Not saved (^X again to force quit)";
+                } else running = false;
+                break;
+            case 6: {
+                std::string q;
+                if (prompt_line("Search: ", q) && !q.empty()) {
+                    g_last_search = q;
+                    if (!find_forward(buf, q))
+                        message = "Not found: " + q;
+                }
+                break;
+            }
             case 'i': mode = MODE_INSERT; message = "-- INSERT --"; break;
             case 'a': buf.move_right();     mode = MODE_INSERT; break;
             case 'A': buf.move_line_end();  mode = MODE_INSERT; break;
