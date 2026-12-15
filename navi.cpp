@@ -318,6 +318,33 @@ int main(int argc, char** argv) {
                         if (!buf.filename.empty()) buf.save();
                         running = false;
                     } else if (cmd == "config") config_menu(cfg);
+                    else if (cmd == "e" || cmd == "e!" ||
+                             cmd.rfind("e ", 0) == 0 || cmd.rfind("e! ", 0) == 0) {
+                        bool force = (cmd == "e!" || cmd.rfind("e! ", 0) == 0);
+                        std::string name;
+                        if (cmd.size() > 2) {
+                            name = cmd.substr(force ? 3 : 2);
+                            size_t a = name.find_first_not_of(" \t");
+                            name = (a == std::string::npos) ? "" : name.substr(a);
+                        }
+                        if (name.empty()) {
+                            if (buf.filename.empty())
+                                message = "No file name";
+                            else if (buf.modified && !force)
+                                message = "No write since last change (use :e!)";
+                            else if (buf.load(buf.filename))
+                                message = "Reloaded " + buf.filename;
+                            else
+                                message = "Unable to open " + buf.filename;
+                        } else {
+                            if (buf.modified && !force)
+                                message = "No write since last change (use :e! " + name + ")";
+                            else if (buf.load(name))
+                                message = "Opened " + name;
+                            else
+                                message = "Unable to open " + name;
+                        }
+                    }
                     else if (!cmd.empty() && cmd[0] == '/') {
                         std::string q = cmd.substr(1);
                         if (!q.empty()) {
