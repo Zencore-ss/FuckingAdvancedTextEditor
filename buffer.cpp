@@ -141,4 +141,4 @@ void Buffer::move_word_right() {
 void Buffer::move_line_start() { cx = 0; }
 void Buffer::move_line_end()   { cx = line().size(); }
 void Buffer::move_file_start() { cy = cx = 0; }
-void Buffer::move_file_end()   { cy = lines.size() - 1; cx = line().size(); }0
+void Buffer::move_file_end()   { cy = lines.size() - 1; cx = line().size(); }
