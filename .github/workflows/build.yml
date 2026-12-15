@@ -8,6 +8,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install ncurses
-        run: sudo apt-get update && sudo apt-get install -y libncursesw5-dev
+        run: sudo apt-get update && sudo apt-get install -y libncursesw5-dev groff
       - name: Build
         run: make
+      - name: Check man page renders
+        run: groff -man -Tutf8 -ww navi.1 > /dev/null
+      - name: Install to staging
+        run: make install DESTDIR=/tmp/navi-pkg PREFIX=/usr/local
+      - name: Check installed files
+        run: |
+          test -x /tmp/navi-pkg/usr/local/bin/navi
+          test -f /tmp/navi-pkg/usr/local/share/man/man1/navi.1
+          test -f /tmp/navi-pkg/usr/local/share/navi/syntax/c.nanorc
+          test -f /tmp/navi-pkg/usr/local/share/navi/syntax/default.nanorc

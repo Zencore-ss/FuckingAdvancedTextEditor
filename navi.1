@@ -1,0 +1,247 @@
+.TH NAVI 1 "2026-12-15" "navi 0.1.0" "User Commands"
+.SH NAME
+navi \- terminal text editor, a hybrid of nano's approachability and vi's modal editing
+.SH SYNOPSIS
+.B navi
+.RI [ file ]
+.SH DESCRIPTION
+.B navi
+is a terminal text editor written in C++17 on ncurses. It blends two
+editing models: nano's modeless insert-by-default editing with a visible
+shortcut footer, and vi's modal Normal mode with
+.RB ( h j k l ),
+word motions, line operations, and
+.B :wq
+style commands.
+.PP
+Syntax highlighting is nanorc-compatible: navi loads the bundled
+.I .nanorc
+files copied verbatim from GNU nano, remapped onto a cohesive
+Catppuccin Mocha-inspired palette. No external nano installation is
+required.
+.PP
+.B navi
+targets Termux, konsole, xterm, and desktop Linux, and works out of the
+box after building: no configuration directory is created until you save
+settings, and no other files are needed.
+.SH OPTIONS
+.TP
+.IB file
+Open
+.I file
+at startup. If it does not exist, a new buffer is created with that name
+and it is written on the first save.
+.SH INSERT MODE
+Insert mode is the default on startup.
+.TP
+.B Ctrl-S
+Save. If the buffer has no file name, prompts for one (Save as:).
+.TP
+.B Ctrl-X
+Exit. If the buffer has unsaved changes, a second
+.B Ctrl-X
+force-quits without saving.
+.TP
+.B Ctrl-K
+Cut the current line into the clipboard.
+.TP
+.B Ctrl-U
+Paste the clipboard below the current line.
+.TP
+.B Ctrl-F
+Search forward for a string (wraps around the end of the file).
+.TP
+.B F2
+Open the settings menu. On terminals without an F-key row,
+.BR "Esc C" (in
+Normal mode) opens the same menu.
+.TP
+.B Esc
+Enter Normal mode.
+.TP
+.B Tab
+Insert spaces according to
+.IR tab_width .
+.TP
+.B Arrows, Home, End, PgUp, PgDn, Backspace, Delete
+Standard cursor and editing behavior.
+.SH NORMAL MODE
+Enter with
+.BR Esc .
+Most single keys below return to Insert mode where noted.
+.TP
+.BR i " " "a A I o O"
+Enter Insert mode: insert at cursor, append after cursor, append at end
+of line, insert at line start, open a line below, open a line above.
+.B o
+and
+.B O
+inherit the indentation of the adjacent line when auto-indent is on.
+.TP
+.B h j k l
+Move the cursor left, down, up, right.
+.TP
+.B w b
+Move one word right, one word left.
+.TP
+.B 0 $
+Move to line start, line end.
+.TP
+.BR gg " " G
+Move to file start, file end.
+.TP
+.B x
+Delete the character under the cursor.
+.TP
+.B dd
+Cut the current line.
+.TP
+.B yy
+Copy (yank) the current line into the clipboard.
+.TP
+.B p
+Paste the clipboard below the current line.
+.TP
+.B u
+Undo. Full-snapshot history, capped at 1000 changes.
+.TP
+.B Ctrl-R
+Redo the last undone change.
+.TP
+.B n N
+Repeat the last search forward
+.RB ( n )
+or backward
+.RB ( N ),
+wrapping around both ends of the file. The current line is searched on
+both sides of the cursor when wrapping.
+.TP
+.B C
+Open the settings menu (alternative to F2; useful on touch keyboards).
+.TP
+.B H
+Open the in-editor help cheat sheet.
+.SH COMMANDS
+Commands are entered from Normal mode after
+.BR : .
+.TP
+.B :w
+Save the current file.
+.TP
+.B :q
+Quit.
+.TP
+.BR :wq " " :x
+Save and quit.
+.TP
+.BI :e " file"
+Open another file. Refuses when the current buffer has unsaved changes.
+With no argument, reloads the current file from disk.
+.TP
+.BI :e! " " [ file ]
+Discard unsaved changes and reload the current file, or force-open
+.IR file .
+.TP
+.BI :syntax " on|off"
+Toggle syntax highlighting at runtime.
+.TP
+.B :config
+Open the settings menu.
+.TP
+.B :help
+Open the scrollable key-binding cheat sheet (j/k to scroll, q or Esc to
+close).
+.TP
+.BI :/ pattern
+Search forward for
+.IR pattern .
+.SH MOUSE
+On terminals that report xterm SGR mouse events (konsole, xterm, and
+similar), clicking a cell moves the cursor there and the scroll wheel
+moves the cursor three lines per notch. Termux does not report taps as
+mouse events; mouse features are simply inactive there.
+.SH STATUS BAR
+The status bar shows the current mode, file name, a
+.B \[bu]
+marker when the buffer has unsaved changes, the detected syntax type in
+brackets (for example
+.BR [c] " or " [python] " or " [default] ),
+and the cursor position as
+.IB line : column .
+.SH CONFIGURATION
+Settings live in
+.IR ~/.config/navi/navi.conf .
+The file is written automatically when you choose Save settings in the
+menu; it is never created otherwise. Each line is
+.IB key " " value :
+.TP
+.B tab_width
+Integer from 1 to 16. Number of spaces inserted by Tab and rendered per
+tab character. Default: 4.
+.TP
+.B line_numbers
+0 or 1. Show the line-number gutter. Default: 1.
+.TP
+.B auto_indent
+0 or 1. Inherit leading whitespace on Enter, o, and O. Default: 1.
+.TP
+.B syntax_on
+0 or 1. Master switch for syntax highlighting. Default: 1.
+.TP
+.BI nanorc
+A glob path of syntax definition files. Default:
+.IB <syntax dir> /*.nanorc .
+Relative paths are not expanded against HOME.
+.PP
+Unknown keys and malformed values are ignored; the built-in defaults
+apply to anything missing.
+.SH FILES
+.TP
+.I ~/.config/navi/navi.conf
+User configuration, written by Save settings.
+.TP
+.IR <syntax dir> /*.nanorc
+Syntax definitions copied verbatim from GNU nano (GPL-3.0), loaded via
+glob. The syntax directory is discovered in this order: a
+.I syntax/
+directory next to the running binary, a
+.I syntax/
+directory derived from
+.BR argv[0] ,
+then the compile-time
+.B NAVI_SYNTAX_DIR
+path (used by
+.BR "make install" ,
+which installs to
+.IR <prefix>/share/navi/syntax ).
+.SH ENVIRONMENT
+.TP
+.B HOME
+Used to locate the configuration file.
+.TP
+.B TERM
+Should be set to a terminal description with color support, such as
+.IR xterm-256color .
+.SH LIMITATIONS
+Cursor movement is byte-based, so wide CJK characters may cause cursor
+drift. Search has no replace. Very large files are slow. On macOS and
+some BSDs there is no
+.I /proc/self/exe
+and the binary must stay near its syntax directory. Mouse wheel behavior
+depends on the terminal's mouse protocol.
+.SH EXIT STATUS
+.B navi
+exits 0 after a normal quit.
+.SH SEE ALSO
+.BR nano (1),
+.BR vi (1),
+.BR nvi (1)
+.SH LICENSE
+GNU General Public License version 3 or later. The bundled syntax
+definitions are GPL-3.0 and are the reason for the whole repository's
+license; see
+.I /usr/share/common-licenses/GPL-3
+or the LICENSE file in the source repository.
+.SH AUTHORS
+navi is developed by Zenrich Shadowstep (Zencore-ss).
+This manual page documents observed behavior as of navi 0.1.0.
