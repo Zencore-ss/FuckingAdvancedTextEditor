@@ -60,6 +60,7 @@ Normal mode:
     dd   Cut line      yy   Copy line     p    Paste
     u    Undo          ^R   Redo
     n    Next match    N    Previous match
+    C    Config menu   H    Help (also F2)
     :w   Save          :q   Quit          :wq  Save + quit
     :e <file>  Open file (:e! discards changes)
     :syntax on|off   Toggle highlighting

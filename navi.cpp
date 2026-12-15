@@ -122,6 +122,8 @@ static void show_help() {
         "  u               Undo",
         "  ^R              Redo",
         "  n N             Next / previous search match",
+        "  C               Settings menu (also F2)",
+        "  H               Help",
         "",
         "Commands (: prompt):",
         "  :w              Save",
@@ -415,6 +417,9 @@ int main(int argc, char** argv) {
             case 'y': { int c2 = getch(); if (c2 == 'y')
                             buf.clipboard = buf.line(); } break;
             case 'p': buf.push_undo(); buf.paste_clip();     break;
+            case 'C': config_menu(cfg); reload_nanorc(cfg);
+                      message = "Settings updated"; break;
+            case 'H': show_help(); break;
             case 'u': message = buf.undo() ? "Undo" : "Nothing to undo"; break;
             case 18:  message = buf.redo() ? "Redo" : "Nothing to redo"; break;
             case 'n': if (g_last_search.empty()) message = "No previous search";
