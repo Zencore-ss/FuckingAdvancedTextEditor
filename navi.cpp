@@ -105,6 +105,7 @@ static void show_help() {
         "  ^K              Cut line",
         "  ^U              Paste line",
         "  ^F              Search",
+        "  ^G              This help (any mode)",
         "  F2              Settings menu",
         "  Esc             Enter NORMAL mode",
         "  Tab             Insert spaces (tab width)",
@@ -306,6 +307,7 @@ int main(int argc, char** argv) {
         int ch = getch();
         if (ch == KEY_F(2)) { config_menu(cfg); reload_nanorc(cfg);
                               message = "Settings updated"; continue; }
+        if (ch == 7) { show_help(); continue; }
         if (ch == KEY_RESIZE) continue;
 
         if (ch == KEY_MOUSE) {

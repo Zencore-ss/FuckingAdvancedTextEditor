@@ -50,6 +50,7 @@ are required.
 Insert mode:
     ^S   Save          ^X   Exit          ^K   Cut line
     ^U   Paste         ^F   Find          F2   Config
+    ^G   Help (any mode)
     Esc  Enter Normal
 
 Normal mode:

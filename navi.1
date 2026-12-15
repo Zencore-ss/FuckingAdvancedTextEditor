@@ -51,6 +51,9 @@ Paste the clipboard below the current line.
 .B Ctrl-F
 Search forward for a string (wraps around the end of the file).
 .TP
+.B Ctrl-G
+Open the scrollable help window. Works in both Insert and Normal mode.
+.TP
 .B F2
 Open the settings menu. On terminals without an F-key row,
 .BR "Esc C" (in
@@ -150,7 +153,9 @@ Open the settings menu.
 .TP
 .B :help
 Open the scrollable key-binding cheat sheet (j/k to scroll, q or Esc to
-close).
+close). Also bound to
+.B Ctrl-G
+in every mode.
 .TP
 .BI :/ pattern
 Search forward for
@@ -158,8 +163,9 @@ Search forward for
 .SH MOUSE
 On terminals that report xterm SGR mouse events (konsole, xterm, and
 similar), clicking a cell moves the cursor there and the scroll wheel
-moves the cursor three lines per notch. Termux does not report taps as
-mouse events; mouse features are simply inactive there.
+moves the cursor three lines per notch.
+Termux does not report taps as mouse events; mouse features are simply
+inactive there.
 .SH STATUS BAR
 The status bar shows the current mode, file name, a
 .B \[bu]
