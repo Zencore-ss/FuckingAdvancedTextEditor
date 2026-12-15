@@ -138,12 +138,13 @@ static void show_help() {
 
     int H, W; getmaxyx(stdscr, H, W);
     int wh = H - 4;
-    int ww = 46;
-    if (wh < 6) return;
+    int ww = W < 46 ? W : 46;
+    if (wh < 6 || ww < 16) return;
     int wy = (H - wh) / 2, wx = (W - ww) / 2;
     if (wx < 0) wx = 0;
 
     WINDOW* win = newwin(wh, ww, wy, wx);
+    if (!win) return;
     keypad(win, TRUE);
 
     int top = 0;
