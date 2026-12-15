@@ -93,13 +93,12 @@ void render_draw(const Buffer& buf, const Config& cfg,
     attron(COLOR_PAIR(status_pair) | A_BOLD);
     mvhline(status_y, 0, ' ', W);
     const char* mode_name = (mode == MODE_INSERT) ? "INSERT" : "NORMAL";
-    char status[512];
-    snprintf(status, sizeof(status), "  %s   %s%s   L%d:C%d",
-             mode_name,
-             buf.filename.empty() ? "[No Name]" : buf.filename.c_str(),
-             buf.modified ? " ●" : "",
-             buf.cy + 1, buf.cx + 1);
-    mvaddnstr(status_y, 0, status, W);
+    std::string status = std::string("  ") + mode_name + "   " +
+        (buf.filename.empty() ? "[No Name]" : buf.filename.c_str()) +
+        (buf.modified ? " ●" : "");
+    if (syn) status += " [" + syn->name + "]";
+    status += "   L" + std::to_string(buf.cy + 1) + ":C" + std::to_string(buf.cx + 1);
+    mvaddnstr(status_y, 0, status.c_str(), W);
     attroff(COLOR_PAIR(status_pair) | A_BOLD);
 
     // ── Message / prompt line ─────────────────────────────────
