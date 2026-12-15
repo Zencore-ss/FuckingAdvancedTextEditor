@@ -204,8 +204,8 @@ int main(int argc, char** argv) {
                 }
                 running = false; continue;
             }
-            if (ch == 11) { buf.cut_line();   message = "Line cut";   continue; }
-            if (ch == 21) { buf.paste_clip(); message = "Pasted";     continue; }
+            if (ch == 11) { buf.push_undo(); buf.cut_line();   message = "Line cut";   continue; }
+            if (ch == 21) { buf.push_undo(); buf.paste_clip(); message = "Pasted";     continue; }
             if (ch == 6)  {                                    // ^F
                 std::string q;
                 if (prompt_line("Search: ", q) && !q.empty()) {
@@ -220,6 +220,9 @@ int main(int argc, char** argv) {
                 }
                 continue;
             }
+            if (ch == KEY_BACKSPACE || ch == 127 || ch == 8 || ch == KEY_DC ||
+                ch == '\t' || (ch >= 32 && ch < 127) || ch == '\n' || ch == '\r')
+                buf.push_undo();
             if      (ch == KEY_UP)     buf.move_up();
             else if (ch == KEY_DOWN)   buf.move_down();
             else if (ch == KEY_LEFT)   buf.move_left();
@@ -244,10 +247,10 @@ int main(int argc, char** argv) {
             case 'a': buf.move_right();     mode = MODE_INSERT; break;
             case 'A': buf.move_line_end();  mode = MODE_INSERT; break;
             case 'I': buf.move_line_start();mode = MODE_INSERT; break;
-            case 'o': buf.move_line_end();  buf.insert_newline();
+            case 'o': buf.push_undo(); buf.move_line_end();  buf.insert_newline();
                       inherit_indent(buf, cfg, buf.cy - 1);
                       mode = MODE_INSERT; break;
-            case 'O': buf.move_line_start();buf.insert_newline();
+            case 'O': buf.push_undo(); buf.move_line_start();buf.insert_newline();
                       buf.move_up();
                       inherit_indent(buf, cfg, buf.cy + 1);
                       buf.move_line_end();  mode = MODE_INSERT; break;
@@ -261,12 +264,14 @@ int main(int argc, char** argv) {
             case '$': buf.move_line_end();  break;
             case 'G': buf.move_file_end();  break;
             case 'g': { int c2 = getch(); if (c2 == 'g') buf.move_file_start(); } break;
-            case 'x': buf.delete_char();    break;
-            case 'd': { int c2 = getch(); if (c2 == 'd') buf.cut_line(); } break;
+            case 'x': buf.push_undo(); buf.delete_char();    break;
+            case 'd': { int c2 = getch(); if (c2 == 'd') {
+                            buf.push_undo(); buf.cut_line(); } } break;
             case 'y': { int c2 = getch(); if (c2 == 'y')
                             buf.clipboard = buf.line(); } break;
-            case 'p': buf.paste_clip();     break;
-            case 'u': message = "Undo not yet implemented"; break;
+            case 'p': buf.push_undo(); buf.paste_clip();     break;
+            case 'u': message = buf.undo() ? "Undo" : "Nothing to undo"; break;
+            case 18:  message = buf.redo() ? "Redo" : "Nothing to redo"; break;
             case ':': {
                 std::string cmd;
                 if (prompt_line(":", cmd)) {
