@@ -14,7 +14,7 @@ static std::string g_last_search;
 
 static bool find_forward(Buffer& buf, const std::string& q) {
     int n = buf.num_lines();
-    for (int i = 0; i < n; ++i) {
+    for (int i = 0; i <= n; ++i) {
         int ln = (buf.cy + i) % n;
         size_t start = (i == 0) ? (size_t)buf.cx + 1 : 0;
         if (start > buf.lines[ln].size()) continue;
@@ -29,7 +29,7 @@ static bool find_forward(Buffer& buf, const std::string& q) {
 
 static bool find_backward(Buffer& buf, const std::string& q) {
     int n = buf.num_lines();
-    for (int i = 0; i < n; ++i) {
+    for (int i = 0; i <= n; ++i) {
         int ln = ((buf.cy - i) % n + n) % n;
         size_t pos = std::string::npos;
         if (i == 0) {
