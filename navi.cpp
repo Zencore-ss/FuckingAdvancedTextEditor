@@ -97,6 +97,88 @@ static void inherit_indent(Buffer& buf, const Config& cfg, int src_line) {
     for (char c : indent) buf.insert_char(c);
 }
 
+static void show_help() {
+    static const std::vector<std::string> text = {
+        "INSERT mode (default):",
+        "  ^S              Save",
+        "  ^X              Exit (^X again to force quit)",
+        "  ^K              Cut line",
+        "  ^U              Paste line",
+        "  ^F              Search",
+        "  F2              Settings menu",
+        "  Esc             Enter NORMAL mode",
+        "  Tab             Insert spaces (tab width)",
+        "",
+        "NORMAL mode (after Esc):",
+        "  i a A I o O     Enter INSERT mode",
+        "  h j k l         Move cursor",
+        "  w b             Word forward / backward",
+        "  0 $             Line start / end",
+        "  gg G            File start / end",
+        "  x               Delete character",
+        "  dd              Cut line",
+        "  yy              Copy line",
+        "  p               Paste line",
+        "  u               Undo",
+        "  ^R              Redo",
+        "  n N             Next / previous search match",
+        "",
+        "Commands (: prompt):",
+        "  :w              Save",
+        "  :q              Quit",
+        "  :wq  :x         Save and quit",
+        "  :e <file>       Open file (no argument reloads)",
+        "  :e!             Discard changes and reload",
+        "  :syntax on|off  Toggle syntax highlighting",
+        "  :config         Settings menu",
+        "  :help           This help",
+        "",
+        "q or Esc closes help. j/k scroll.",
+    };
+
+    int H, W; getmaxyx(stdscr, H, W);
+    int wh = H - 4;
+    int ww = 46;
+    if (wh < 6) return;
+    int wy = (H - wh) / 2, wx = (W - ww) / 2;
+    if (wx < 0) wx = 0;
+
+    WINDOW* win = newwin(wh, ww, wy, wx);
+    keypad(win, TRUE);
+
+    int top = 0;
+    int maxtop = (int)text.size() - (wh - 2);
+    if (maxtop < 0) maxtop = 0;
+
+    bool running = true;
+    while (running) {
+        int pair = get_pair(NAVI_TEXT, NAVI_SURFACE);
+        wbkgd(win, COLOR_PAIR(pair));
+        werase(win);
+        box(win, 0, 0);
+
+        int title_pair = get_pair(NAVI_MAUVE, NAVI_SURFACE);
+        wattron(win, COLOR_PAIR(title_pair) | A_BOLD);
+        mvwaddstr(win, 0, 2, " navi help ");
+        wattroff(win, COLOR_PAIR(title_pair) | A_BOLD);
+
+        for (int row = 1; row < wh - 1; ++row) {
+            int i = top + row - 1;
+            if (i >= (int)text.size()) break;
+            mvwaddnstr(win, row, 1, text[i].c_str(), ww - 2);
+        }
+        wrefresh(win);
+
+        int ch = wgetch(win);
+        if (ch == 27 || ch == 'q') running = false;
+        else if (ch == KEY_UP || ch == 'k') { if (top > 0) top--; }
+        else if (ch == KEY_DOWN || ch == 'j') { if (top < maxtop) top++; }
+        else if (ch == KEY_PPAGE) { top -= wh - 3; if (top < 0) top = 0; }
+        else if (ch == KEY_NPAGE) { top += wh - 3; if (top > maxtop) top = maxtop; }
+    }
+    delwin(win);
+}
+
 static void config_menu(Config& cfg) {
     int H, W; getmaxyx(stdscr, H, W);
     int mw = 52, mh = 12;
@@ -317,7 +399,8 @@ int main(int argc, char** argv) {
                     else if (cmd == "wq" || cmd == "x") {
                         if (!buf.filename.empty()) buf.save();
                         running = false;
-                    } else if (cmd == "config") config_menu(cfg);
+                    } else if (cmd == "help") show_help();
+                    else if (cmd == "config") config_menu(cfg);
                     else if (cmd == "syntax on") {
                         cfg.syntax_on = true;
                         reload_nanorc(cfg);
