@@ -136,7 +136,7 @@ static void config_menu(Config& cfg) {
 int main(int argc, char** argv) {
     setlocale(LC_ALL, "");
     initscr();
-    cbreak();
+    raw();
     noecho();
     keypad(stdscr, TRUE);
     set_escdelay(25);
