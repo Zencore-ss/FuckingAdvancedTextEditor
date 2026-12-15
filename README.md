@@ -19,7 +19,8 @@ cohesive pastel color palette.
 - `:e <file>` to open another file, `:e!` to discard and reload
 - `:syntax on|off` to toggle highlighting at runtime
 - `:help` - scrollable key-binding cheat sheet
-- Mouse support: click to position the cursor, wheel to scroll
+- Mouse support: click to position the cursor, wheel to scroll (disabled on
+  Termux, so taps summon the soft keyboard as usual)
 - File type shown in the status bar (e.g. `[c]`, `[python]`)
 - Works on Termux, konsole, xterm, desktop Linux, macOS
 

@@ -175,8 +175,11 @@ Search forward for
 On terminals that report xterm SGR mouse events (konsole, xterm, and
 similar), clicking a cell moves the cursor there and the scroll wheel
 moves the cursor three lines per notch.
-Termux does not report taps as mouse events; mouse features are simply
-inactive there.
+.B navi
+detects Termux (via
+.BR $PREFIX )
+and does not enable mouse tracking there: taps are left to the terminal
+itself, so tapping the screen summons the soft keyboard as usual.
 .SH STATUS BAR
 The status bar shows the current mode, file name, a
 .B \[bu]

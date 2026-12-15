@@ -6,11 +6,18 @@
 #include <ncurses.h>
 #include <glob.h>
 #include <locale.h>
+#include <cstdlib>
+#include <cstring>
 #include <vector>
 #include <string>
 
 static std::vector<Syntax> g_syntaxes;
 static std::string g_last_search;
+
+static bool running_in_termux() {
+    const char* prefix = std::getenv("PREFIX");
+    return prefix && std::strstr(prefix, "com.termux") != nullptr;
+}
 
 static bool find_forward(Buffer& buf, const std::string& q) {
     int n = buf.num_lines();
@@ -275,7 +282,8 @@ int main(int argc, char** argv) {
     raw();
     noecho();
     keypad(stdscr, TRUE);
-    mousemask(ALL_MOUSE_EVENTS | REPORT_MOUSE_POSITION, nullptr);
+    if (!running_in_termux())
+        mousemask(ALL_MOUSE_EVENTS | REPORT_MOUSE_POSITION, nullptr);
     set_escdelay(25);
     curs_set(1);
     palette_init();
