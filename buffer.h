@@ -3,6 +3,11 @@
 #include <vector>
 
 struct Buffer {
+    struct Snapshot {
+        std::vector<std::string> lines;
+        int cy, cx;
+    };
+
     std::vector<std::string> lines{""};
     int  cy = 0, cx = 0;    // cursor (line, byte col)
     int  top = 0;           // scroll
@@ -10,11 +15,18 @@ struct Buffer {
     std::string filename;
     std::string clipboard;
 
+    std::vector<Snapshot> undo_stack;
+    std::vector<Snapshot> redo_stack;
+
     std::string& line() { return lines[cy]; }
     int  num_lines() const { return (int)lines.size(); }
 
     bool load(const std::string& path);
     bool save(const std::string& path = "");
+
+    void push_undo();
+    bool undo();
+    bool redo();
 
     void insert_char(int ch);
     void insert_newline();

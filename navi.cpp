@@ -10,6 +10,40 @@
 #include <string>
 
 static std::vector<Syntax> g_syntaxes;
+static std::string g_last_search;
+
+static bool find_forward(Buffer& buf, const std::string& q) {
+    int n = buf.num_lines();
+    for (int i = 0; i <= n; ++i) {
+        int ln = (buf.cy + i) % n;
+        size_t start = (i == 0) ? (size_t)buf.cx + 1 : 0;
+        if (start > buf.lines[ln].size()) continue;
+        auto pos = buf.lines[ln].find(q, start);
+        if (pos != std::string::npos) {
+            buf.cy = ln; buf.cx = (int)pos;
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool find_backward(Buffer& buf, const std::string& q) {
+    int n = buf.num_lines();
+    for (int i = 0; i <= n; ++i) {
+        int ln = ((buf.cy - i) % n + n) % n;
+        size_t pos = std::string::npos;
+        if (i == 0) {
+            if (buf.cx > 0) pos = buf.lines[ln].rfind(q, (size_t)buf.cx - 1);
+        } else {
+            pos = buf.lines[ln].rfind(q);
+        }
+        if (pos != std::string::npos) {
+            buf.cy = ln; buf.cx = (int)pos;
+            return true;
+        }
+    }
+    return false;
+}
 
 static void reload_nanorc(const Config& cfg) {
     g_syntaxes.clear();
@@ -52,12 +86,110 @@ static bool prompt_line(const std::string& label, std::string& out) {
     }
 }
 
+static void inherit_indent(Buffer& buf, const Config& cfg, int src_line) {
+    if (!cfg.auto_indent) return;
+    if (src_line < 0 || src_line >= buf.num_lines()) return;
+    std::string indent;
+    for (char c : buf.lines[src_line]) {
+        if (c == ' ' || c == '\t') indent += c;
+        else break;
+    }
+    for (char c : indent) buf.insert_char(c);
+}
+
+static void show_help() {
+    static const std::vector<std::string> text = {
+        "INSERT mode (default):",
+        "  ^S              Save",
+        "  ^X              Exit (^X again to force quit)",
+        "  ^K              Cut line",
+        "  ^U              Paste line",
+        "  ^F              Search",
+        "  F2              Settings menu",
+        "  Esc             Enter NORMAL mode",
+        "  Tab             Insert spaces (tab width)",
+        "",
+        "NORMAL mode (after Esc):",
+        "  i a A I o O     Enter INSERT mode",
+        "  h j k l         Move cursor",
+        "  w b             Word forward / backward",
+        "  0 $             Line start / end",
+        "  gg G            File start / end",
+        "  x               Delete character",
+        "  dd              Cut line",
+        "  yy              Copy line",
+        "  p               Paste line",
+        "  u               Undo",
+        "  ^R              Redo",
+        "  n N             Next / previous search match",
+        "",
+        "Commands (: prompt):",
+        "  :w              Save",
+        "  :q              Quit",
+        "  :wq  :x         Save and quit",
+        "  :e <file>       Open file (no argument reloads)",
+        "  :e!             Discard changes and reload",
+        "  :syntax on|off  Toggle syntax highlighting",
+        "  :config         Settings menu",
+        "  :help           This help",
+        "",
+        "q or Esc closes help. j/k scroll.",
+    };
+
+    int H, W; getmaxyx(stdscr, H, W);
+    int wh = H - 4;
+    int ww = W < 46 ? W : 46;
+    if (wh < 6 || ww < 16) return;
+    int wy = (H - wh) / 2, wx = (W - ww) / 2;
+    if (wx < 0) wx = 0;
+
+    WINDOW* win = newwin(wh, ww, wy, wx);
+    if (!win) return;
+    keypad(win, TRUE);
+
+    int top = 0;
+    int maxtop = (int)text.size() - (wh - 2);
+    if (maxtop < 0) maxtop = 0;
+
+    bool running = true;
+    while (running) {
+        int pair = get_pair(NAVI_TEXT, NAVI_SURFACE);
+        wbkgd(win, COLOR_PAIR(pair));
+        werase(win);
+        box(win, 0, 0);
+
+        int title_pair = get_pair(NAVI_MAUVE, NAVI_SURFACE);
+        wattron(win, COLOR_PAIR(title_pair) | A_BOLD);
+        mvwaddstr(win, 0, 2, " navi help ");
+        wattroff(win, COLOR_PAIR(title_pair) | A_BOLD);
+
+        for (int row = 1; row < wh - 1; ++row) {
+            int i = top + row - 1;
+            if (i >= (int)text.size()) break;
+            mvwaddnstr(win, row, 1, text[i].c_str(), ww - 2);
+        }
+        wrefresh(win);
+
+        int ch = wgetch(win);
+        if (ch == 27 || ch == 'q') running = false;
+        else if (ch == KEY_UP || ch == 'k') { if (top > 0) top--; }
+        else if (ch == KEY_DOWN || ch == 'j') { if (top < maxtop) top++; }
+        else if (ch == KEY_PPAGE) { top -= wh - 3; if (top < 0) top = 0; }
+        else if (ch == KEY_NPAGE) { top += wh - 3; if (top > maxtop) top = maxtop; }
+    }
+    delwin(win);
+}
+
 static void config_menu(Config& cfg) {
     int H, W; getmaxyx(stdscr, H, W);
     int mw = 52, mh = 12;
+    if (W < mw) mw = W;
+    if (H < mh || mw < 20) return;
     int my = (H - mh) / 2, mx = (W - mw) / 2;
+    if (mx < 0) mx = 0;
 
     WINDOW* win = newwin(mh, mw, my, mx);
+    if (!win) return;
     keypad(win, TRUE);
 
     const char* items[] = {
@@ -136,9 +268,10 @@ static void config_menu(Config& cfg) {
 int main(int argc, char** argv) {
     setlocale(LC_ALL, "");
     initscr();
-    cbreak();
+    raw();
     noecho();
     keypad(stdscr, TRUE);
+    mousemask(ALL_MOUSE_EVENTS | REPORT_MOUSE_POSITION, nullptr);
     set_escdelay(25);
     curs_set(1);
     palette_init();
@@ -173,6 +306,34 @@ int main(int argc, char** argv) {
                               message = "Settings updated"; continue; }
         if (ch == KEY_RESIZE) continue;
 
+        if (ch == KEY_MOUSE) {
+            MEVENT ev;
+            if (getmouse(&ev) == OK) {
+                int gutter = cfg.line_numbers ? 6 : 0;
+                if (ev.bstate & (BUTTON1_PRESSED | BUTTON1_RELEASED | BUTTON1_CLICKED)) {
+                    if (ev.y >= 0 && ev.y < edit_h) {
+                        int line_i = buf.top + ev.y;
+                        if (line_i >= 0 && line_i < buf.num_lines()) {
+                            buf.cy = line_i;
+                            int cx = ev.x - gutter;
+                            if (cx < 0) cx = 0;
+                            if (cx > (int)buf.lines[line_i].size())
+                                cx = (int)buf.lines[line_i].size();
+                            buf.cx = cx;
+                        }
+                    }
+                }
+                else if (ev.bstate & BUTTON4_PRESSED) {
+                    for (int i = 0; i < 3 && buf.cy > 0; ++i) buf.move_up();
+                }
+                else if (ev.bstate & BUTTON5_PRESSED) {
+                    for (int i = 0; i < 3 && buf.cy + 1 < buf.num_lines(); ++i)
+                        buf.move_down();
+                }
+            }
+            continue;
+        }
+
         if (mode == MODE_INSERT) {
             if (ch == 27) { mode = MODE_NORMAL; message = "-- NORMAL --"; continue; }
             if (ch == 19) {                                    // ^S
@@ -193,22 +354,20 @@ int main(int argc, char** argv) {
                 }
                 running = false; continue;
             }
-            if (ch == 11) { buf.cut_line();   message = "Line cut";   continue; }
-            if (ch == 21) { buf.paste_clip(); message = "Pasted";     continue; }
+            if (ch == 11) { buf.push_undo(); buf.cut_line();   message = "Line cut";   continue; }
+            if (ch == 21) { buf.push_undo(); buf.paste_clip(); message = "Pasted";     continue; }
             if (ch == 6)  {                                    // ^F
                 std::string q;
                 if (prompt_line("Search: ", q) && !q.empty()) {
-                    for (int i = 0; i < buf.num_lines(); ++i) {
-                        int ln = (buf.cy + i) % buf.num_lines();
-                        auto pos = buf.lines[ln].find(q);
-                        if (pos != std::string::npos) {
-                            buf.cy = ln; buf.cx = (int)pos;
-                            break;
-                        }
-                    }
+                    g_last_search = q;
+                    if (!find_forward(buf, q))
+                        message = "Not found: " + q;
                 }
                 continue;
             }
+            if (ch == KEY_BACKSPACE || ch == 127 || ch == 8 || ch == KEY_DC ||
+                ch == '\t' || (ch >= 32 && ch < 127) || ch == '\n' || ch == '\r')
+                buf.push_undo();
             if      (ch == KEY_UP)     buf.move_up();
             else if (ch == KEY_DOWN)   buf.move_down();
             else if (ch == KEY_LEFT)   buf.move_left();
@@ -222,7 +381,10 @@ int main(int argc, char** argv) {
             else if (ch == '\t')       for (int i = 0; i < cfg.tab_width; ++i)
                                            buf.insert_char(' ');
             else if (ch >= 32 && ch < 127) buf.insert_char(ch);
-            else if (ch == '\n' || ch == '\r') buf.insert_newline();
+            else if (ch == '\n' || ch == '\r') {
+                buf.insert_newline();
+                inherit_indent(buf, cfg, buf.cy - 1);
+            }
         }
         else if (mode == MODE_NORMAL) {
             switch (ch) {
@@ -230,10 +392,13 @@ int main(int argc, char** argv) {
             case 'a': buf.move_right();     mode = MODE_INSERT; break;
             case 'A': buf.move_line_end();  mode = MODE_INSERT; break;
             case 'I': buf.move_line_start();mode = MODE_INSERT; break;
-            case 'o': buf.move_line_end();  buf.insert_newline();
+            case 'o': buf.push_undo(); buf.move_line_end();  buf.insert_newline();
+                      inherit_indent(buf, cfg, buf.cy - 1);
                       mode = MODE_INSERT; break;
-            case 'O': buf.move_line_start();buf.insert_newline();
-                      buf.move_up();        mode = MODE_INSERT; break;
+            case 'O': buf.push_undo(); buf.move_line_start();buf.insert_newline();
+                      buf.move_up();
+                      inherit_indent(buf, cfg, buf.cy + 1);
+                      buf.move_line_end();  mode = MODE_INSERT; break;
             case 'h': buf.move_left();      break;
             case 'j': buf.move_down();      break;
             case 'k': buf.move_up();        break;
@@ -244,12 +409,22 @@ int main(int argc, char** argv) {
             case '$': buf.move_line_end();  break;
             case 'G': buf.move_file_end();  break;
             case 'g': { int c2 = getch(); if (c2 == 'g') buf.move_file_start(); } break;
-            case 'x': buf.delete_char();    break;
-            case 'd': { int c2 = getch(); if (c2 == 'd') buf.cut_line(); } break;
+            case 'x': buf.push_undo(); buf.delete_char();    break;
+            case 'd': { int c2 = getch(); if (c2 == 'd') {
+                            buf.push_undo(); buf.cut_line(); } } break;
             case 'y': { int c2 = getch(); if (c2 == 'y')
                             buf.clipboard = buf.line(); } break;
-            case 'p': buf.paste_clip();     break;
-            case 'u': message = "Undo not yet implemented"; break;
+            case 'p': buf.push_undo(); buf.paste_clip();     break;
+            case 'u': message = buf.undo() ? "Undo" : "Nothing to undo"; break;
+            case 18:  message = buf.redo() ? "Redo" : "Nothing to redo"; break;
+            case 'n': if (g_last_search.empty()) message = "No previous search";
+                      else if (!find_forward(buf, g_last_search))
+                          message = "Not found: " + g_last_search;
+                      break;
+            case 'N': if (g_last_search.empty()) message = "No previous search";
+                      else if (!find_backward(buf, g_last_search))
+                          message = "Not found: " + g_last_search;
+                      break;
             case ':': {
                 std::string cmd;
                 if (prompt_line(":", cmd)) {
@@ -258,15 +433,51 @@ int main(int argc, char** argv) {
                     else if (cmd == "wq" || cmd == "x") {
                         if (!buf.filename.empty()) buf.save();
                         running = false;
-                    } else if (cmd == "config") config_menu(cfg);
+                    } else if (cmd == "help") show_help();
+                    else if (cmd == "config") config_menu(cfg);
+                    else if (cmd == "syntax on") {
+                        cfg.syntax_on = true;
+                        reload_nanorc(cfg);
+                        message = "Syntax highlighting on";
+                    }
+                    else if (cmd == "syntax off") {
+                        cfg.syntax_on = false;
+                        reload_nanorc(cfg);
+                        message = "Syntax highlighting off";
+                    }
+                    else if (cmd == "e" || cmd == "e!" ||
+                             cmd.rfind("e ", 0) == 0 || cmd.rfind("e! ", 0) == 0) {
+                        bool force = (cmd == "e!" || cmd.rfind("e! ", 0) == 0);
+                        std::string name;
+                        if (cmd.size() > 2) {
+                            name = cmd.substr(force ? 3 : 2);
+                            size_t a = name.find_first_not_of(" \t");
+                            name = (a == std::string::npos) ? "" : name.substr(a);
+                        }
+                        if (name.empty()) {
+                            if (buf.filename.empty())
+                                message = "No file name";
+                            else if (buf.modified && !force)
+                                message = "No write since last change (use :e!)";
+                            else if (buf.load(buf.filename))
+                                message = "Reloaded " + buf.filename;
+                            else
+                                message = "Unable to open " + buf.filename;
+                        } else {
+                            if (buf.modified && !force)
+                                message = "No write since last change (use :e! " + name + ")";
+                            else if (buf.load(name))
+                                message = "Opened " + name;
+                            else
+                                message = "Unable to open " + name;
+                        }
+                    }
                     else if (!cmd.empty() && cmd[0] == '/') {
                         std::string q = cmd.substr(1);
-                        for (int i = 0; i < buf.num_lines(); ++i) {
-                            int ln = (buf.cy + i) % buf.num_lines();
-                            auto pos = buf.lines[ln].find(q);
-                            if (pos != std::string::npos) {
-                                buf.cy = ln; buf.cx = (int)pos; break;
-                            }
+                        if (!q.empty()) {
+                            g_last_search = q;
+                            if (!find_forward(buf, q))
+                                message = "Not found: " + q;
                         }
                     }
                 }

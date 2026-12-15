@@ -2,6 +2,38 @@
 #include <fstream>
 #include <cstdio>
 
+static const size_t kUndoLimit = 1000;
+
+void Buffer::push_undo() {
+    undo_stack.push_back({lines, cy, cx});
+    if (undo_stack.size() > kUndoLimit) undo_stack.erase(undo_stack.begin());
+    redo_stack.clear();
+}
+
+bool Buffer::undo() {
+    if (undo_stack.empty()) return false;
+    redo_stack.push_back({lines, cy, cx});
+    const Snapshot& s = undo_stack.back();
+    lines = s.lines;
+    cy = s.cy;
+    cx = s.cx;
+    undo_stack.pop_back();
+    modified = true;
+    return true;
+}
+
+bool Buffer::redo() {
+    if (redo_stack.empty()) return false;
+    undo_stack.push_back({lines, cy, cx});
+    const Snapshot& s = redo_stack.back();
+    lines = s.lines;
+    cy = s.cy;
+    cx = s.cx;
+    redo_stack.pop_back();
+    modified = true;
+    return true;
+}
+
 bool Buffer::load(const std::string& path) {
     std::ifstream f(path);
     if (!f) return false;
@@ -15,6 +47,8 @@ bool Buffer::load(const std::string& path) {
     filename = path;
     cy = cx = top = 0;
     modified = false;
+    undo_stack.clear();
+    redo_stack.clear();
     return true;
 }
 
@@ -141,4 +175,4 @@ void Buffer::move_word_right() {
 void Buffer::move_line_start() { cx = 0; }
 void Buffer::move_line_end()   { cx = line().size(); }
 void Buffer::move_file_start() { cy = cx = 0; }
-void Buffer::move_file_end()   { cy = lines.size() - 1; cx = line().size(); }0
+void Buffer::move_file_end()   { cy = lines.size() - 1; cx = line().size(); }
