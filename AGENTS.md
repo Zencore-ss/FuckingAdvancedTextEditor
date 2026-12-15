@@ -145,11 +145,15 @@ Keep changes focused and reviewable. Do not reset user work, discard uncommitted
 
 Use conventional commit messages (`feat:`, `fix:`, `docs:`, `chore:`, ...) — SemVer Forge reads them, so accuracy matters even when you are not touching versioning.
 
-## 16. Final Response Requirements
+## 16. Atomic Commit Discipline
+
+Create atomic, fine-grained commits. Every commit MUST contain the smallest logically independent, coherent, and defensible unit of change. Determine commit boundaries by logical changes, NOT file count, line count, directory, or development session. Multiple independent changes in one file MUST be separate commits; one logical change spanning multiple files MAY share a commit. Implement, validate, and commit each independent change before proceeding to the next. Use selective staging, including individual hunks when necessary. Never bundle unrelated changes or accumulate massive diffs into convenience commits. Preserve valid intermediate states wherever practical. Optimize for rollback precision, regression isolation, traceability, and effective `git bisect`, NOT minimizing commit count. When changes cannot reasonably be separated, explain why. When in doubt, separate independent changes.
+
+## 17. Final Response Requirements
 
 At task completion, report what changed, files changed, checks actually run and results, known issues, and anything not verified. Do not hide failures or fabricate completion.
 
-## 17. Task Execution Workflow
+## 18. Task Execution Workflow
 
 1. Read the request.
 2. Identify the smallest safe scope.
@@ -163,11 +167,11 @@ At task completion, report what changed, files changed, checks actually run and 
 10. Inspect the final diff.
 11. Report evidence and remaining uncertainty.
 
-## 18. Read-Only Audit Before Modification
+## 19. Read-Only Audit Before Modification
 
 The initial audit must not modify files, install dependencies, alter configuration, create replacement files, commit changes, or otherwise mutate repository state. Establish relevant structure, implementation, instructions, configuration, versioning state, tests, validation commands, Git state, dependencies, and interfaces. If a material ambiguity is discovered, stop and ask.
 
-## 19. Evidence Over Assumption
+## 20. Evidence Over Assumption
 
 Do not invent facts, APIs, dependency behavior, configuration, architecture, requirements, test results, command output, Git state, or successful execution.
 
@@ -180,18 +184,18 @@ Distinguish:
 
 Never present an inference as confirmed.
 
-## 20. Ambiguity and Intent
+## 21. Ambiguity and Intent
 
 Do not silently reinterpret ambiguous requests. If multiple interpretations materially change implementation, stop and ask. A request authorizes the work required for that task, not unrelated refactoring, redesign, deletion, dependency replacement, or architecture changes.
 
-## 21. Consequential Decisions
+## 22. Consequential Decisions
 
 Do not independently make materially consequential decisions not established by the user or project instructions, including major architecture changes, public interface changes, removal of functionality, security-boundary changes, license changes, or destructive operations. Explain the blocker and obtain direction first.
 
-## 22. Post-Change Verification
+## 23. Post-Change Verification
 
 After editing: inspect the diff, check unintended changes, run relevant validation, verify requested behavior where practical, and report failures/unverified areas honestly.
 
-## 23. Maintainer Preference
+## 24. Maintainer Preference
 
 The maintainer values directness, minimal responsible changes, working software, preserved history, honest provenance for third-party code, clear versioning boundaries, and documentation that matches reality. Treat the project like it matters — it is a public showcase piece.
