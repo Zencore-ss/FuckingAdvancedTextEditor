@@ -1,0 +1,4 @@
+navi
+*.o
+*.tmp
+.DS_Store
