@@ -46,6 +46,17 @@ Custom prefix (e.g. Homebrew or a Termux prefix):
 The build fails loudly if `syntax/` is missing - the bundled .nanorc files
 are required.
 
+### Developer build
+
+If you build from source as a developer or maintainer, `./build.sh` runs the
+whole flow in one shot on an up-to-date checkout: it bumps the version with
+SemVer Forge (`svf next --yes`), builds with `make`, and on success installs
+natively with `make install` (honoring `PREFIX`). If `svf` is not on your
+PATH, the version bump is skipped and the script still builds and installs.
+
+Versioning is owned by SemVer Forge - the `VERSION` file is never bumped by
+hand: https://github.com/Zencore-ss/semver-forge
+
 ## Keys
 
 Insert mode:
