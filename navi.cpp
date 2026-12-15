@@ -10,6 +10,40 @@
 #include <string>
 
 static std::vector<Syntax> g_syntaxes;
+static std::string g_last_search;
+
+static bool find_forward(Buffer& buf, const std::string& q) {
+    int n = buf.num_lines();
+    for (int i = 0; i < n; ++i) {
+        int ln = (buf.cy + i) % n;
+        size_t start = (i == 0) ? (size_t)buf.cx + 1 : 0;
+        if (start > buf.lines[ln].size()) continue;
+        auto pos = buf.lines[ln].find(q, start);
+        if (pos != std::string::npos) {
+            buf.cy = ln; buf.cx = (int)pos;
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool find_backward(Buffer& buf, const std::string& q) {
+    int n = buf.num_lines();
+    for (int i = 0; i < n; ++i) {
+        int ln = ((buf.cy - i) % n + n) % n;
+        size_t pos = std::string::npos;
+        if (i == 0) {
+            if (buf.cx > 0) pos = buf.lines[ln].rfind(q, (size_t)buf.cx - 1);
+        } else {
+            pos = buf.lines[ln].rfind(q);
+        }
+        if (pos != std::string::npos) {
+            buf.cy = ln; buf.cx = (int)pos;
+            return true;
+        }
+    }
+    return false;
+}
 
 static void reload_nanorc(const Config& cfg) {
     g_syntaxes.clear();
@@ -209,14 +243,9 @@ int main(int argc, char** argv) {
             if (ch == 6)  {                                    // ^F
                 std::string q;
                 if (prompt_line("Search: ", q) && !q.empty()) {
-                    for (int i = 0; i < buf.num_lines(); ++i) {
-                        int ln = (buf.cy + i) % buf.num_lines();
-                        auto pos = buf.lines[ln].find(q);
-                        if (pos != std::string::npos) {
-                            buf.cy = ln; buf.cx = (int)pos;
-                            break;
-                        }
-                    }
+                    g_last_search = q;
+                    if (!find_forward(buf, q))
+                        message = "Not found: " + q;
                 }
                 continue;
             }
@@ -272,6 +301,14 @@ int main(int argc, char** argv) {
             case 'p': buf.push_undo(); buf.paste_clip();     break;
             case 'u': message = buf.undo() ? "Undo" : "Nothing to undo"; break;
             case 18:  message = buf.redo() ? "Redo" : "Nothing to redo"; break;
+            case 'n': if (g_last_search.empty()) message = "No previous search";
+                      else if (!find_forward(buf, g_last_search))
+                          message = "Not found: " + g_last_search;
+                      break;
+            case 'N': if (g_last_search.empty()) message = "No previous search";
+                      else if (!find_backward(buf, g_last_search))
+                          message = "Not found: " + g_last_search;
+                      break;
             case ':': {
                 std::string cmd;
                 if (prompt_line(":", cmd)) {
@@ -283,12 +320,10 @@ int main(int argc, char** argv) {
                     } else if (cmd == "config") config_menu(cfg);
                     else if (!cmd.empty() && cmd[0] == '/') {
                         std::string q = cmd.substr(1);
-                        for (int i = 0; i < buf.num_lines(); ++i) {
-                            int ln = (buf.cy + i) % buf.num_lines();
-                            auto pos = buf.lines[ln].find(q);
-                            if (pos != std::string::npos) {
-                                buf.cy = ln; buf.cx = (int)pos; break;
-                            }
+                        if (!q.empty()) {
+                            g_last_search = q;
+                            if (!find_forward(buf, q))
+                                message = "Not found: " + q;
                         }
                     }
                 }
