@@ -318,6 +318,16 @@ int main(int argc, char** argv) {
                         if (!buf.filename.empty()) buf.save();
                         running = false;
                     } else if (cmd == "config") config_menu(cfg);
+                    else if (cmd == "syntax on") {
+                        cfg.syntax_on = true;
+                        reload_nanorc(cfg);
+                        message = "Syntax highlighting on";
+                    }
+                    else if (cmd == "syntax off") {
+                        cfg.syntax_on = false;
+                        reload_nanorc(cfg);
+                        message = "Syntax highlighting off";
+                    }
                     else if (cmd == "e" || cmd == "e!" ||
                              cmd.rfind("e ", 0) == 0 || cmd.rfind("e! ", 0) == 0) {
                         bool force = (cmd == "e!" || cmd.rfind("e! ", 0) == 0);
