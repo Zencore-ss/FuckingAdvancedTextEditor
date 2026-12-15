@@ -54,6 +54,7 @@ static bool find_backward(Buffer& buf, const std::string& q) {
 
 static void reload_nanorc(const Config& cfg) {
     g_syntaxes.clear();
+    render_clear_style_cache();
     if (!cfg.syntax_on) return;
     if (cfg.nanorc_path.find('*') != std::string::npos) {
         glob_t g{};
