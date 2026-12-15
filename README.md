@@ -65,6 +65,7 @@ Insert mode:
     ^U   Paste         ^F   Find          F2   Config
     ^G   Help (any mode)
     Esc  Enter Normal
+    Esc+C / Esc+H  Config / Help (any mode)
 
 Normal mode:
     i    Insert        a    Append        A    Append at EOL

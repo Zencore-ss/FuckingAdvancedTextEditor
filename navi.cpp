@@ -116,6 +116,7 @@ static void show_help() {
         "  ^G              This help (any mode)",
         "  F2              Settings menu",
         "  Esc             Enter NORMAL mode",
+        "  Esc C / Esc H   Settings / help (any mode)",
         "  Tab             Insert spaces (tab width)",
         "",
         "NORMAL mode (after Esc):",
@@ -351,8 +352,21 @@ int main(int argc, char** argv) {
             continue;
         }
 
+        if (ch == 27) {
+            timeout(25);
+            int c2 = getch();
+            timeout(-1);
+            if (c2 == 'c' || c2 == 'C') {
+                config_menu(cfg); reload_nanorc(cfg);
+                message = "Settings updated"; continue;
+            }
+            if (c2 == 'h' || c2 == 'H') { show_help(); continue; }
+            if (mode == MODE_INSERT) { mode = MODE_NORMAL; message = "-- NORMAL --"; }
+            if (c2 != ERR) ungetch(c2);
+            continue;
+        }
+
         if (mode == MODE_INSERT) {
-            if (ch == 27) { mode = MODE_NORMAL; message = "-- NORMAL --"; continue; }
             if (ch == 19) {                                    // ^S
                 if (buf.filename.empty()) {
                     std::string name;
