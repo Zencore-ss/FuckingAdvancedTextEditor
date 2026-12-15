@@ -6,11 +6,18 @@
 #include <ncurses.h>
 #include <glob.h>
 #include <locale.h>
+#include <cstdlib>
+#include <cstring>
 #include <vector>
 #include <string>
 
 static std::vector<Syntax> g_syntaxes;
 static std::string g_last_search;
+
+static bool running_in_termux() {
+    const char* prefix = std::getenv("PREFIX");
+    return prefix && std::strstr(prefix, "com.termux") != nullptr;
+}
 
 static bool find_forward(Buffer& buf, const std::string& q) {
     int n = buf.num_lines();
@@ -76,7 +83,7 @@ static bool prompt_line(const std::string& label, std::string& out) {
         refresh();
 
         int ch = getch();
-        if (ch == 27) return false;
+        if (ch == 27 || ch == 3) return false;
         if (ch == '\n' || ch == '\r') return true;
         if (ch == KEY_BACKSPACE || ch == 127 || ch == 8) {
             if (!out.empty()) out.pop_back();
@@ -105,6 +112,7 @@ static void show_help() {
         "  ^K              Cut line",
         "  ^U              Paste line",
         "  ^F              Search",
+        "  ^G              This help (any mode)",
         "  F2              Settings menu",
         "  Esc             Enter NORMAL mode",
         "  Tab             Insert spaces (tab width)",
@@ -121,6 +129,7 @@ static void show_help() {
         "  p               Paste line",
         "  u               Undo",
         "  ^R              Redo",
+        "  ^S ^X ^F        Save / Exit / Search (work here too)",
         "  n N             Next / previous search match",
         "  C               Settings menu (also F2)",
         "  H               Help",
@@ -135,7 +144,7 @@ static void show_help() {
         "  :config         Settings menu",
         "  :help           This help",
         "",
-        "q or Esc closes help. j/k scroll.",
+        "q or Esc closes help. j/k scroll. ^C cancels.",
     };
 
     int H, W; getmaxyx(stdscr, H, W);
@@ -173,7 +182,7 @@ static void show_help() {
         wrefresh(win);
 
         int ch = wgetch(win);
-        if (ch == 27 || ch == 'q') running = false;
+        if (ch == 27 || ch == 'q' || ch == 3) running = false;
         else if (ch == KEY_UP || ch == 'k') { if (top > 0) top--; }
         else if (ch == KEY_DOWN || ch == 'j') { if (top < maxtop) top++; }
         else if (ch == KEY_PPAGE) { top -= wh - 3; if (top < 0) top = 0; }
@@ -243,7 +252,7 @@ static void config_menu(Config& cfg) {
         wrefresh(win);
 
         int ch = wgetch(win);
-        if (ch == 27 || ch == 'q') running = false;
+        if (ch == 27 || ch == 'q' || ch == 3) running = false;
         else if (ch == KEY_UP)   sel = (sel - 1 + N) % N;
         else if (ch == KEY_DOWN) sel = (sel + 1) % N;
         else if (ch == KEY_LEFT || ch == KEY_RIGHT) {
@@ -273,7 +282,8 @@ int main(int argc, char** argv) {
     raw();
     noecho();
     keypad(stdscr, TRUE);
-    mousemask(ALL_MOUSE_EVENTS | REPORT_MOUSE_POSITION, nullptr);
+    if (!running_in_termux())
+        mousemask(ALL_MOUSE_EVENTS | REPORT_MOUSE_POSITION, nullptr);
     set_escdelay(25);
     curs_set(1);
     palette_init();
@@ -306,6 +316,7 @@ int main(int argc, char** argv) {
         int ch = getch();
         if (ch == KEY_F(2)) { config_menu(cfg); reload_nanorc(cfg);
                               message = "Settings updated"; continue; }
+        if (ch == 7) { show_help(); continue; }
         if (ch == KEY_RESIZE) continue;
 
         if (ch == KEY_MOUSE) {
@@ -390,6 +401,30 @@ int main(int argc, char** argv) {
         }
         else if (mode == MODE_NORMAL) {
             switch (ch) {
+            case 19:
+                if (buf.filename.empty()) {
+                    std::string name;
+                    if (prompt_line("Save as: ", name) && !name.empty())
+                        buf.save(name);
+                } else buf.save();
+                message = "Saved " + buf.filename;
+                break;
+            case 24:
+                if (buf.modified) {
+                    int ch2 = getch();
+                    if (ch2 == 24) running = false;
+                    else message = "Not saved (^X again to force quit)";
+                } else running = false;
+                break;
+            case 6: {
+                std::string q;
+                if (prompt_line("Search: ", q) && !q.empty()) {
+                    g_last_search = q;
+                    if (!find_forward(buf, q))
+                        message = "Not found: " + q;
+                }
+                break;
+            }
             case 'i': mode = MODE_INSERT; message = "-- INSERT --"; break;
             case 'a': buf.move_right();     mode = MODE_INSERT; break;
             case 'A': buf.move_line_end();  mode = MODE_INSERT; break;

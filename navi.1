@@ -51,6 +51,14 @@ Paste the clipboard below the current line.
 .B Ctrl-F
 Search forward for a string (wraps around the end of the file).
 .TP
+.B Ctrl-G
+Open the scrollable help window. Works in both Insert and Normal mode.
+.TP
+.B Ctrl-C
+Cancel the current prompt or close the active dialog (config menu, help
+window). The terminal-level interrupt is disabled while navi runs, so this
+key is handled by the editor itself.
+.TP
 .B F2
 Open the settings menu. On terminals without an F-key row,
 .BR "Esc C" (in
@@ -69,6 +77,12 @@ Standard cursor and editing behavior.
 Enter with
 .BR Esc .
 Most single keys below return to Insert mode where noted.
+.B Ctrl-S
+(save),
+.B Ctrl-X
+(exit) and
+.B Ctrl-F
+(search) also work in Normal mode.
 .TP
 .BR i " " "a A I o O"
 Enter Insert mode: insert at cursor, append after cursor, append at end
@@ -150,7 +164,9 @@ Open the settings menu.
 .TP
 .B :help
 Open the scrollable key-binding cheat sheet (j/k to scroll, q or Esc to
-close).
+close). Also bound to
+.B Ctrl-G
+in every mode.
 .TP
 .BI :/ pattern
 Search forward for
@@ -158,8 +174,12 @@ Search forward for
 .SH MOUSE
 On terminals that report xterm SGR mouse events (konsole, xterm, and
 similar), clicking a cell moves the cursor there and the scroll wheel
-moves the cursor three lines per notch. Termux does not report taps as
-mouse events; mouse features are simply inactive there.
+moves the cursor three lines per notch.
+.B navi
+detects Termux (via
+.BR $PREFIX )
+and does not enable mouse tracking there: taps are left to the terminal
+itself, so tapping the screen summons the soft keyboard as usual.
 .SH STATUS BAR
 The status bar shows the current mode, file name, a
 .B \[bu]

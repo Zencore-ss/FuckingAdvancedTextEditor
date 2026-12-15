@@ -19,7 +19,8 @@ cohesive pastel color palette.
 - `:e <file>` to open another file, `:e!` to discard and reload
 - `:syntax on|off` to toggle highlighting at runtime
 - `:help` - scrollable key-binding cheat sheet
-- Mouse support: click to position the cursor, wheel to scroll
+- Mouse support: click to position the cursor, wheel to scroll (disabled on
+  Termux, so taps summon the soft keyboard as usual)
 - File type shown in the status bar (e.g. `[c]`, `[python]`)
 - Works on Termux, konsole, xterm, desktop Linux, macOS
 
@@ -50,6 +51,7 @@ are required.
 Insert mode:
     ^S   Save          ^X   Exit          ^K   Cut line
     ^U   Paste         ^F   Find          F2   Config
+    ^G   Help (any mode)
     Esc  Enter Normal
 
 Normal mode:
@@ -59,6 +61,7 @@ Normal mode:
     gg   File start    G    File end      x    Delete char
     dd   Cut line      yy   Copy line     p    Paste
     u    Undo          ^R   Redo
+    ^S   Save          ^X   Exit          ^F   Find
     n    Next match    N    Previous match
     C    Config menu   H    Help (also F2)
     :w   Save          :q   Quit          :wq  Save + quit
