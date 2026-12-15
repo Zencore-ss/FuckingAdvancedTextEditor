@@ -183,9 +183,13 @@ static void show_help() {
 static void config_menu(Config& cfg) {
     int H, W; getmaxyx(stdscr, H, W);
     int mw = 52, mh = 12;
+    if (W < mw) mw = W;
+    if (H < mh || mw < 20) return;
     int my = (H - mh) / 2, mx = (W - mw) / 2;
+    if (mx < 0) mx = 0;
 
     WINDOW* win = newwin(mh, mw, my, mx);
+    if (!win) return;
     keypad(win, TRUE);
 
     const char* items[] = {
