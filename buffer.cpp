@@ -86,7 +86,7 @@ void Buffer::insert_newline() {
     std::string& l = line();
     if (cx > (int)l.size()) cx = l.size();
     std::string right = l.substr(cx);
-    l = l.substr(0, cx);
+    l.resize(cx);
     lines.insert(lines.begin() + cy + 1, right);
     cy++;
     cx = 0;
