@@ -23,6 +23,9 @@ Config load_config() {
         else if (k == "line_numbers") { int v; iss >> v; c.line_numbers = v; }
         else if (k == "auto_indent")  { int v; iss >> v; c.auto_indent  = v; }
         else if (k == "syntax_on")    { int v; iss >> v; c.syntax_on    = v; }
+        else if (k == "expand_tab")   { int v; iss >> v; c.expand_tab   = v; }
+        else if (k == "hard_wrap")    { int v; iss >> v; c.hard_wrap    = v; }
+        else if (k == "text_width")   { iss >> c.text_width; }
         else if (k == "nanorc") {
             std::string v; std::getline(iss, v);
             size_t a = v.find_first_not_of(" \t");
@@ -43,5 +46,8 @@ void save_config(const Config& c) {
     f << "line_numbers " << c.line_numbers << "\n";
     f << "auto_indent "  << c.auto_indent  << "\n";
     f << "syntax_on "    << c.syntax_on    << "\n";
+    f << "expand_tab "   << c.expand_tab   << "\n";
+    f << "hard_wrap "    << c.hard_wrap    << "\n";
+    f << "text_width "   << c.text_width   << "\n";
     f << "nanorc "       << c.nanorc_path  << "\n";
 }

@@ -104,6 +104,24 @@ static void inherit_indent(Buffer& buf, const Config& cfg, int src_line) {
     for (char c : indent) buf.insert_char(c);
 }
 
+static void hard_wrap_line(Buffer& buf, const Config& cfg) {
+    if (!cfg.hard_wrap || cfg.text_width < 8) return;
+    std::string& l = buf.lines[buf.cy];
+    if ((int)l.size() <= cfg.text_width) return;
+    int brk = -1;
+    for (int i = cfg.text_width; i > 0; --i) {
+        if (l[i] == ' ' || l[i] == '\t') { brk = i; break; }
+    }
+    if (brk <= 0) return;
+    int cursor_old = buf.cx;
+    std::string tail = l.substr(brk + 1);
+    l.resize(brk);
+    buf.lines.insert(buf.lines.begin() + buf.cy + 1, tail);
+    buf.cy += 1;
+    buf.cx = cursor_old > brk ? cursor_old - brk - 1 : 0;
+    buf.modified = true;
+}
+
 static void show_help() {
     static const std::vector<std::string> text = {
         "INSERT mode (default):",
@@ -193,7 +211,8 @@ static void show_help() {
 
 static void config_menu(Config& cfg) {
     int H, W; getmaxyx(stdscr, H, W);
-    int mw = 52, mh = 12;
+    int mw = 52;
+    int mh = 15;
     if (W < mw) mw = W;
     if (H < mh || mw < 20) return;
     int my = (H - mh) / 2, mx = (W - mw) / 2;
@@ -208,11 +227,14 @@ static void config_menu(Config& cfg) {
         "Line numbers",
         "Auto-indent",
         "Syntax highlighting",
+        "Tab key inserts",
+        "Hard wrap",
+        "Text width",
         "Reload nanorc",
         "Save settings",
         "Close",
     };
-    const int N = 7;
+    const int N = 10;
     int sel = 0;
 
     bool running = true;
@@ -242,6 +264,9 @@ static void config_menu(Config& cfg) {
             if (i == 1) val = cfg.line_numbers ? "[on]" : "[off]";
             if (i == 2) val = cfg.auto_indent  ? "[on]" : "[off]";
             if (i == 3) val = cfg.syntax_on    ? "[on]" : "[off]";
+            if (i == 4) val = cfg.expand_tab   ? "[spaces]" : "[tab char]";
+            if (i == 5) val = cfg.hard_wrap    ? "[on]" : "[off]";
+            if (i == 6) val = std::to_string(cfg.text_width);
             if (!val.empty()) {
                 int vp = get_pair(NAVI_TEAL, NAVI_SURFACE);
                 wattron(win, COLOR_PAIR(vp) | A_BOLD);
@@ -256,10 +281,16 @@ static void config_menu(Config& cfg) {
         else if (ch == KEY_UP)   sel = (sel - 1 + N) % N;
         else if (ch == KEY_DOWN) sel = (sel + 1) % N;
         else if (ch == KEY_LEFT || ch == KEY_RIGHT) {
+            int dir = (ch == KEY_RIGHT) ? 1 : -1;
             if (sel == 0) {
-                cfg.tab_width += (ch == KEY_RIGHT ? 1 : -1);
+                cfg.tab_width += dir;
                 if (cfg.tab_width < 1)  cfg.tab_width = 1;
                 if (cfg.tab_width > 16) cfg.tab_width = 16;
+            }
+            if (sel == 6) {
+                cfg.text_width += 4 * dir;
+                if (cfg.text_width < 8)   cfg.text_width = 8;
+                if (cfg.text_width > 512) cfg.text_width = 512;
             }
         }
         else if (ch == '\n' || ch == KEY_ENTER) {
@@ -267,9 +298,11 @@ static void config_menu(Config& cfg) {
             case 1: cfg.line_numbers = !cfg.line_numbers; break;
             case 2: cfg.auto_indent  = !cfg.auto_indent;  break;
             case 3: cfg.syntax_on    = !cfg.syntax_on;    break;
-            case 4: reload_nanorc(cfg); break;
-            case 5: save_config(cfg);   break;
-            case 6: running = false;    break;
+            case 4: cfg.expand_tab   = !cfg.expand_tab;   break;
+            case 5: cfg.hard_wrap    = !cfg.hard_wrap;    break;
+            case 7: reload_nanorc(cfg); break;
+            case 8: save_config(cfg);   break;
+            case 9: running = false;    break;
             }
         }
     }
@@ -398,9 +431,15 @@ int main(int argc, char** argv) {
             else if (ch == KEY_NPAGE)  for (int i = 0; i < edit_h; ++i) buf.move_down();
             else if (ch == KEY_BACKSPACE || ch == 127 || ch == 8) buf.backspace();
             else if (ch == KEY_DC)     buf.delete_char();
-            else if (ch == '\t')       for (int i = 0; i < cfg.tab_width; ++i)
-                                           buf.insert_char(' ');
-            else if (ch >= 32 && ch < 127) buf.insert_char(ch);
+            else if (ch == '\t') {
+                if (cfg.expand_tab)
+                    for (int i = 0; i < cfg.tab_width; ++i)
+                        buf.insert_char(' ');
+                else
+                    buf.insert_char('\t');
+                hard_wrap_line(buf, cfg);
+            }
+            else if (ch >= 32 && ch < 127) { buf.insert_char(ch); hard_wrap_line(buf, cfg); }
             else if (ch == '\n' || ch == '\r') {
                 buf.insert_newline();
                 inherit_indent(buf, cfg, buf.cy - 1);
