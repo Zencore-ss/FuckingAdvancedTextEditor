@@ -5,7 +5,8 @@
 
 void render_draw(const Buffer& buf, const Config& cfg,
                  const Syntax* syn, Mode mode,
-                 const std::string& prompt, const std::string& message)
+                 const std::string& prompt, const std::string& message,
+                 int buf_index, int buf_count)
 {
     int H, W;
     getmaxyx(stdscr, H, W);
@@ -103,6 +104,9 @@ void render_draw(const Buffer& buf, const Config& cfg,
         (buf.filename.empty() ? "[No Name]" : buf.filename.c_str()) +
         (buf.modified ? " ●" : "");
     if (syn) status += " [" + syn->name + "]";
+    if (buf_count > 1)
+        status += " [" + std::to_string(buf_index + 1) + "/" +
+                  std::to_string(buf_count) + "]";
     status += "   L" + std::to_string(buf.cy + 1) + ":C" + std::to_string(buf.cx + 1);
     mvaddnstr(status_y, 0, status.c_str(), W);
     attroff(COLOR_PAIR(status_pair) | A_BOLD);

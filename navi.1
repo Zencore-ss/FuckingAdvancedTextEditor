@@ -26,11 +26,46 @@ box after building: no configuration directory is created until you save
 settings, and no other files are needed.
 .SH OPTIONS
 .TP
-.IB file
-Open
-.I file
-at startup. If it does not exist, a new buffer is created with that name
-and it is written on the first save.
+.IB file ...
+Open one or more files at startup, each in its own buffer; see
+.B BUFFERS .
+The shell expands wildcards before
+.B navi
+runs, and
+.B navi
+also expands arguments containing
+.BR * ,
+.B ?
+or
+.B [
+itself (sorted), so quoted patterns like
+.B "*/*"
+work too. Directories among the arguments are skipped. A file that does
+not exist or cannot be read becomes a new empty buffer with that name,
+written on the first save. Every file is loaded fully into memory at
+startup; opening very large sets of files costs proportional memory.
+.SH BUFFERS
+When more than one file is open, the status bar shows the current buffer
+as
+.BI [ i / N ] .
+.TP
+.B F3 / F4
+Move to the next / previous buffer (wraps around). Each buffer keeps its
+own cursor position, scroll state, undo history, and clipboard.
+.TP
+.BR :n " / " :prev
+Same, from the
+.B :
+prompt.
+.TP
+.BR Ctrl-X " / " :q " / " :wq
+Close the current buffer and move to the next;
+.B :wq
+saves first. Closing the last buffer exits
+.BR navi .
+Unsaved changes require a second
+.B Ctrl-X
+to close without saving.
 .SH INSERT MODE
 Insert mode is the default on startup.
 .TP
@@ -38,9 +73,10 @@ Insert mode is the default on startup.
 Save. If the buffer has no file name, prompts for one (Save as:).
 .TP
 .B Ctrl-X
-Exit. If the buffer has unsaved changes, a second
+Close the current buffer and move to the next one; on the last buffer it
+exits. If the buffer has unsaved changes, a second
 .B Ctrl-X
-force-quits without saving.
+closes it without saving.
 .TP
 .B Ctrl-K
 Cut the current line into the clipboard.

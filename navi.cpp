@@ -5,6 +5,7 @@
 #include "palette.h"
 #include <ncurses.h>
 #include <glob.h>
+#include <sys/stat.h>
 #include <locale.h>
 #include <cstdlib>
 #include <cstring>
@@ -169,7 +170,7 @@ static void show_help() {
     static const std::vector<std::string> text = {
         "INSERT mode (default):",
         "  ^S              Save",
-        "  ^X              Exit (^X again to force quit)",
+        "  ^X              Close buffer / exit (^X again to skip saving)",
         "  ^K              Cut line",
         "  ^U              Paste line",
         "  ^F              Search",
@@ -207,6 +208,11 @@ static void show_help() {
         "  :trim           Remove trailing whitespace",
         "  :config         Settings menu",
         "  :help           This help",
+        "",
+        "Buffers (navi file1 file2 ...):",
+        "  F3 / F4         Next / previous buffer",
+        "  :n  :prev       Same via the : prompt",
+        "  ^X  :q          Close current buffer (quit on the last)",
         "",
         "q or Esc closes help. j/k scroll. ^C cancels.",
     };
@@ -371,6 +377,12 @@ static void config_menu(Config& cfg) {
     delwin(win);
 }
 
+static void close_buffer(std::vector<Buffer>& buffers, size_t& cur, bool& running) {
+    buffers.erase(buffers.begin() + cur);
+    if (buffers.empty()) { running = false; return; }
+    if (cur >= buffers.size()) cur = buffers.size() - 1;
+}
+
 int main(int argc, char** argv) {
     setlocale(LC_ALL, "");
     initscr();
@@ -384,19 +396,47 @@ int main(int argc, char** argv) {
     palette_init();
     bkgd(COLOR_PAIR(get_pair(NAVI_TEXT, NAVI_BASE)));
 
-    Buffer buf;
-    if (argc > 1 && !buf.load(argv[1]))
-        buf.filename = argv[1];
+    std::vector<Buffer> buffers;
+    for (int i = 1; i < argc; ++i) {
+        std::string arg = argv[i];
+        struct stat st;
+        bool is_dir = stat(arg.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+        if (is_dir) continue;
+        if (arg.find_first_of("*?[") != std::string::npos) {
+            glob_t g{};
+            if (glob(arg.c_str(), 0, nullptr, &g) == 0 && g.gl_pathc > 0) {
+                for (size_t k = 0; k < g.gl_pathc; ++k) {
+                    std::string p = g.gl_pathv[k];
+                    struct stat pst;
+                    if (stat(p.c_str(), &pst) == 0 && S_ISDIR(pst.st_mode)) continue;
+                    Buffer b;
+                    if (!b.load(p)) b.filename = p;
+                    buffers.push_back(std::move(b));
+                }
+                globfree(&g);
+                continue;
+            }
+            globfree(&g);
+        }
+        Buffer b;
+        if (!b.load(arg)) b.filename = arg;
+        buffers.push_back(std::move(b));
+    }
+    if (buffers.empty()) buffers.push_back(Buffer());
 
     Config cfg = load_config();
     reload_nanorc(cfg);
 
     Mode mode = MODE_INSERT;
     std::string message = "Welcome to navi  ·  ^S save  ·  ^X exit  ·  F2 config";
+    if (buffers.size() > 1)
+        message = std::to_string(buffers.size()) + " files  ·  F3/F4 switch  ·  ^X closes one";
     std::string prompt;
 
     bool running = true;
+    size_t cur = 0;
     while (running) {
+        Buffer& buf = buffers[cur];
         int H, W; getmaxyx(stdscr, H, W);
         int edit_h = H - 3;
         if (buf.cy < buf.top) buf.top = buf.cy;
@@ -418,12 +458,25 @@ int main(int argc, char** argv) {
                 active = pick_syntax(g_syntaxes, buf.filename);
         }
 
-        render_draw(buf, cfg, active, mode, prompt, message);
+        render_draw(buf, cfg, active, mode, prompt, message,
+                    (int)cur, (int)buffers.size());
         prompt.clear();
 
         int ch = getch();
         if (ch == KEY_F(2)) { config_menu(cfg); reload_nanorc(cfg);
                               message = "Settings updated"; continue; }
+        if (ch == KEY_F(3)) {
+            cur = (cur + 1) % buffers.size();
+            message = "Buffer " + std::to_string(cur + 1) + "/" +
+                      std::to_string(buffers.size()) + ": " + buffers[cur].filename;
+            continue;
+        }
+        if (ch == KEY_F(4)) {
+            cur = (cur + buffers.size() - 1) % buffers.size();
+            message = "Buffer " + std::to_string(cur + 1) + "/" +
+                      std::to_string(buffers.size()) + ": " + buffers[cur].filename;
+            continue;
+        }
         if (ch == 7) { show_help(); continue; }
         if (ch == KEY_RESIZE) continue;
 
@@ -469,11 +522,11 @@ int main(int argc, char** argv) {
             if (ch == 24) {                                    // ^X
                 if (buf.modified) {
                     int ch2 = getch();
-                    if (ch2 == 24) running = false;
-                    else message = "Not saved (^X again to force quit)";
+                    if (ch2 == 24) close_buffer(buffers, cur, running);
+                    else message = "Not saved (^X again to close without saving)";
                     continue;
                 }
-                running = false; continue;
+                close_buffer(buffers, cur, running); continue;
             }
             if (ch == 11) { buf.push_undo(); buf.cut_line();   message = "Line cut";   continue; }
             if (ch == 21) { buf.push_undo(); buf.paste_clip(); message = "Pasted";     continue; }
@@ -526,9 +579,9 @@ int main(int argc, char** argv) {
             case 24:
                 if (buf.modified) {
                     int ch2 = getch();
-                    if (ch2 == 24) running = false;
-                    else message = "Not saved (^X again to force quit)";
-                } else running = false;
+                    if (ch2 == 24) close_buffer(buffers, cur, running);
+                    else message = "Not saved (^X again to close without saving)";
+                } else close_buffer(buffers, cur, running);
                 break;
             case 6: {
                 std::string q;
@@ -582,11 +635,21 @@ int main(int argc, char** argv) {
             case ':': {
                 std::string cmd;
                 if (prompt_line(":", cmd)) {
-                    if      (cmd == "q")  running = false;
+                    if      (cmd == "q")  close_buffer(buffers, cur, running);
                     else if (cmd == "w")  { if (!buf.filename.empty()) buf.save(); }
                     else if (cmd == "wq" || cmd == "x") {
                         if (!buf.filename.empty()) buf.save();
-                        running = false;
+                        close_buffer(buffers, cur, running);
+                    } else if (cmd == "n") {
+                        cur = (cur + 1) % buffers.size();
+                        message = "Buffer " + std::to_string(cur + 1) + "/" +
+                                  std::to_string(buffers.size()) + ": " +
+                                  buffers[cur].filename;
+                    } else if (cmd == "prev") {
+                        cur = (cur + buffers.size() - 1) % buffers.size();
+                        message = "Buffer " + std::to_string(cur + 1) + "/" +
+                                  std::to_string(buffers.size()) + ": " +
+                                  buffers[cur].filename;
                     } else if (cmd == "help") show_help();
                     else if (cmd == "config") config_menu(cfg);
                     else if (cmd == "syntax on") {
