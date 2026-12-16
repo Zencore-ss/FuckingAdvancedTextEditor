@@ -18,6 +18,12 @@ cohesive pastel color palette.
 - Search with wrap-around, repeat with `n` / `N`
 - `:e <file>` to open another file, `:e!` to discard and reload
 - `:syntax on|off` to toggle highlighting at runtime
+- `:syntax <name>` to force a syntax, settings-menu row to pick one when
+  the editor is opened without a file
+- Long lines scroll horizontally - the view follows the cursor
+- Optional hard wrap (nano-style fill) at a configurable text width
+- `:entab` / `:detab` - convert leading spaces to tabs and back (both
+  ways), `:trim` - strip trailing whitespace from the whole document
 - `:help` - scrollable key-binding cheat sheet
 - Mouse support: click to position the cursor, wheel to scroll (disabled on
   Termux, so taps summon the soft keyboard as usual)
@@ -78,6 +84,9 @@ Normal mode:
     :w   Save          :q   Quit          :wq  Save + quit
     :e <file>  Open file (:e! discards changes)
     :syntax on|off   Toggle highlighting
+    :syntax <name>   Force syntax (:syntax auto detects again)
+    :entab / :detab  Leading spaces <-> tabs (whole file)
+    :trim      Remove trailing whitespace (whole file)
     :config  Open settings menu
     :help    Key-binding cheat sheet
 
@@ -90,6 +99,10 @@ when you save settings from the F2 menu). Options:
     line_numbers  0 or 1, default 1
     auto_indent   0 or 1, default 1
     syntax_on     0 or 1, default 1
+    expand_tab    0 or 1, default 1 (Tab key inserts spaces vs a tab char)
+    hard_wrap     0 or 1, default 0 (break lines at text_width while typing)
+    text_width    integer, 8-512, default 80
+    syntax        syntax name to force, empty = auto-detect from file name
     nanorc        glob path of syntax files, default <syntax dir>/*.nanorc
 
 navi finds the bundled `syntax/` directory relative to the binary
@@ -109,6 +122,11 @@ source code is also GPL-3.0, so the entire repository is a single license.
 
 - Cursor movement is byte-based - wide CJK characters count as multiple
   columns and cursor position may drift
+- No soft wrap yet - long lines scroll horizontally instead; hard wrap
+  (`hard_wrap` + `text_width`) breaks lines while typing. Soft wrap is
+  planned (see docs/ROADMAP.md)
+- Hard wrap counts columns in bytes and does not break lines that have no
+  space inside the limit
 - Search has no replace; `^F` and `:/pattern` find matches with n/N repeat
 - Very large files (>100MB) will be slow - no gap buffer, no lazy load
 - macOS and some BSDs have no /proc/self/exe - path discovery relies on
