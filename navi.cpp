@@ -8,6 +8,7 @@
 #include <locale.h>
 #include <cstdlib>
 #include <cstring>
+#include <algorithm>
 #include <vector>
 #include <string>
 
@@ -212,7 +213,7 @@ static void show_help() {
 static void config_menu(Config& cfg) {
     int H, W; getmaxyx(stdscr, H, W);
     int mw = 52;
-    int mh = 15;
+    int mh = 16;
     if (W < mw) mw = W;
     if (H < mh || mw < 20) return;
     int my = (H - mh) / 2, mx = (W - mw) / 2;
@@ -230,11 +231,12 @@ static void config_menu(Config& cfg) {
         "Tab key inserts",
         "Hard wrap",
         "Text width",
+        "Syntax",
         "Reload nanorc",
         "Save settings",
         "Close",
     };
-    const int N = 10;
+    const int N = 11;
     int sel = 0;
 
     bool running = true;
@@ -267,6 +269,8 @@ static void config_menu(Config& cfg) {
             if (i == 4) val = cfg.expand_tab   ? "[spaces]" : "[tab char]";
             if (i == 5) val = cfg.hard_wrap    ? "[on]" : "[off]";
             if (i == 6) val = std::to_string(cfg.text_width);
+            if (i == 7) val = cfg.syntax_name.empty() ? "[auto]"
+                              : "[" + cfg.syntax_name + "]";
             if (!val.empty()) {
                 int vp = get_pair(NAVI_TEAL, NAVI_SURFACE);
                 wattron(win, COLOR_PAIR(vp) | A_BOLD);
@@ -291,6 +295,19 @@ static void config_menu(Config& cfg) {
                 cfg.text_width += 4 * dir;
                 if (cfg.text_width < 8)   cfg.text_width = 8;
                 if (cfg.text_width > 512) cfg.text_width = 512;
+            }
+            if (sel == 7) {
+                std::vector<std::string> names;
+                names.push_back("");
+                for (const auto& s : g_syntaxes)
+                    if (!s.name.empty() &&
+                        std::find(names.begin(), names.end(), s.name) == names.end())
+                        names.push_back(s.name);
+                size_t idx = 0;
+                for (size_t k = 0; k < names.size(); ++k)
+                    if (names[k] == cfg.syntax_name) { idx = k; break; }
+                idx = (idx + names.size() + dir) % names.size();
+                cfg.syntax_name = names[idx];
             }
         }
         else if (ch == '\n' || ch == KEY_ENTER) {
@@ -347,8 +364,14 @@ int main(int argc, char** argv) {
         if (buf.cx >= buf.left + text_w) buf.left = buf.cx - text_w + 1;
         if (buf.left < 0) buf.left = 0;
 
-        const Syntax* active = cfg.syntax_on
-            ? pick_syntax(g_syntaxes, buf.filename) : nullptr;
+        const Syntax* active = nullptr;
+        if (cfg.syntax_on) {
+            if (!cfg.syntax_name.empty())
+                for (const auto& s : g_syntaxes)
+                    if (s.name == cfg.syntax_name) { active = &s; break; }
+            if (!active)
+                active = pick_syntax(g_syntaxes, buf.filename);
+        }
 
         render_draw(buf, cfg, active, mode, prompt, message);
         prompt.clear();
@@ -530,6 +553,24 @@ int main(int argc, char** argv) {
                         cfg.syntax_on = false;
                         reload_nanorc(cfg);
                         message = "Syntax highlighting off";
+                    }
+                    else if (cmd == "syntax auto") {
+                        cfg.syntax_name = "";
+                        message = "Syntax: auto-detect";
+                    }
+                    else if (cmd.rfind("syntax ", 0) == 0) {
+                        std::string name = cmd.substr(7);
+                        size_t a = name.find_first_not_of(" \t");
+                        name = (a == std::string::npos) ? "" : name.substr(a);
+                        bool found = false;
+                        for (const auto& s : g_syntaxes)
+                            if (s.name == name) { found = true; break; }
+                        if (found) {
+                            cfg.syntax_name = name;
+                            message = "Syntax: " + name;
+                        } else {
+                            message = "Unknown syntax: " + name;
+                        }
                     }
                     else if (cmd == "e" || cmd == "e!" ||
                              cmd.rfind("e ", 0) == 0 || cmd.rfind("e! ", 0) == 0) {

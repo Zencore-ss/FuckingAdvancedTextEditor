@@ -9,6 +9,7 @@ struct Config {
     bool expand_tab    = true;
     bool hard_wrap     = false;
     int  text_width    = 80;
+    std::string syntax_name;
     std::string nanorc_path;
 };
 

@@ -26,6 +26,7 @@ Config load_config() {
         else if (k == "expand_tab")   { int v; iss >> v; c.expand_tab   = v; }
         else if (k == "hard_wrap")    { int v; iss >> v; c.hard_wrap    = v; }
         else if (k == "text_width")   { iss >> c.text_width; }
+        else if (k == "syntax")       { iss >> c.syntax_name; }
         else if (k == "nanorc") {
             std::string v; std::getline(iss, v);
             size_t a = v.find_first_not_of(" \t");
@@ -49,5 +50,6 @@ void save_config(const Config& c) {
     f << "expand_tab "   << c.expand_tab   << "\n";
     f << "hard_wrap "    << c.hard_wrap    << "\n";
     f << "text_width "   << c.text_width   << "\n";
+    f << "syntax "       << c.syntax_name  << "\n";
     f << "nanorc "       << c.nanorc_path  << "\n";
 }
