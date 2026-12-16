@@ -7,17 +7,55 @@ on:
     branches: [ "main" ]
 
 jobs:
-  build:
-
+  build-strict:
+    name: build (warnings as errors)
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v4
-    - name: configure
-      run: ./configure
-    - name: make
-      run: make
-    - name: make check
-      run: make check
-    - name: make distcheck
-      run: make distcheck
+      - uses: actions/checkout@v4
+      - name: Install ncurses
+        run: sudo apt-get update && sudo apt-get install -y libncursesw5-dev
+      - name: Build with strict warnings
+        run: make CXXFLAGS="-O2 -std=c++17 -Wall -Wextra -Wpedantic -Wshadow -Werror"
+
+  cppcheck:
+    name: cppcheck (static analysis)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cppcheck and ncurses headers
+        run: sudo apt-get update && sudo apt-get install -y cppcheck libncursesw5-dev
+      - name: Run cppcheck
+        run: >
+          cppcheck --std=c++17 --enable=warning,performance,portability
+          --inline-suppr
+          --suppress=missingIncludeSystem
+          --suppress=normalCheckLevelMaxBranches
+          --suppress=toomanyconfigs
+          --suppress='syntaxError:/usr/include/*'
+          --error-exitcode=1
+          -I/usr/include/ncursesw
+          navi.cpp palette.cpp nanorc.cpp buffer.cpp config.cpp render.cpp
+
+  clang-tidy:
+    name: clang-tidy (static analysis)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang-tidy, bear, and ncurses
+        run: sudo apt-get update && sudo apt-get install -y clang-tidy bear libncursesw5-dev
+      - name: Generate compile database
+        run: bear -- make
+      - name: Run clang-tidy
+        run: >
+          clang-tidy -p .
+          --checks='-*,-clang-diagnostic-*,clang-analyzer-*,bugprone-use-after-move,bugprone-dangling-*'
+          --warnings-as-errors='clang-analyzer-*,bugprone-*'
+          navi.cpp palette.cpp nanorc.cpp buffer.cpp config.cpp render.cpp
+
+  shellcheck:
+    name: shellcheck (build.sh)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run shellcheck
+        run: shellcheck -S error build.sh
