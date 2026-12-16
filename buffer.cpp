@@ -45,7 +45,7 @@ bool Buffer::load(const std::string& path) {
     }
     if (lines.empty()) lines.push_back("");
     filename = path;
-    cy = cx = top = 0;
+    cy = cx = top = left = 0;
     modified = false;
     undo_stack.clear();
     redo_stack.clear();

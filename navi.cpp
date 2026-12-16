@@ -307,6 +307,13 @@ int main(int argc, char** argv) {
         if (buf.cy < buf.top) buf.top = buf.cy;
         if (buf.cy >= buf.top + edit_h) buf.top = buf.cy - edit_h + 1;
 
+        int gutter = cfg.line_numbers ? 6 : 0;
+        int text_w = W - gutter;
+        if (text_w < 1) text_w = 1;
+        if (buf.cx < buf.left) buf.left = buf.cx;
+        if (buf.cx >= buf.left + text_w) buf.left = buf.cx - text_w + 1;
+        if (buf.left < 0) buf.left = 0;
+
         const Syntax* active = cfg.syntax_on
             ? pick_syntax(g_syntaxes, buf.filename) : nullptr;
 
@@ -328,7 +335,7 @@ int main(int argc, char** argv) {
                         int line_i = buf.top + ev.y;
                         if (line_i >= 0 && line_i < buf.num_lines()) {
                             buf.cy = line_i;
-                            int cx = ev.x - gutter;
+                            int cx = ev.x - gutter + buf.left;
                             if (cx < 0) cx = 0;
                             if (cx > (int)buf.lines[line_i].size())
                                 cx = (int)buf.lines[line_i].size();

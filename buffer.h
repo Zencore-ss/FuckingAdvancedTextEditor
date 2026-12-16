@@ -11,6 +11,7 @@ struct Buffer {
     std::vector<std::string> lines{""};
     int  cy = 0, cx = 0;    // cursor (line, byte col)
     int  top = 0;           // scroll
+    int  left = 0;          // horizontal scroll
     bool modified = false;
     std::string filename;
     std::string clipboard;
