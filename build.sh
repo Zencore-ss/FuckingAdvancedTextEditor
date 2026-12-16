@@ -21,9 +21,6 @@ else
     echo "   SemVer Forge: https://github.com/Zencore-ss/semver-forge" >&2
 fi
 
-echo "==> make"
-make || exit 1
-
 echo "==> make install"
 if [ -n "${PREFIX:-}" ]; then
     make PREFIX="$PREFIX" install || exit 1

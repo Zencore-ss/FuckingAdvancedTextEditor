@@ -6,6 +6,7 @@ struct Config {
     bool line_numbers  = true;
     bool auto_indent   = true;
     bool syntax_on     = true;
+    bool mouse         = true;
     std::string nanorc_path;
 };
 

@@ -6,17 +6,17 @@
 #include <ncurses.h>
 #include <glob.h>
 #include <locale.h>
-#include <cstdlib>
-#include <cstring>
 #include <vector>
 #include <string>
 
 static std::vector<Syntax> g_syntaxes;
 static std::string g_last_search;
 
-static bool running_in_termux() {
-    const char* prefix = std::getenv("PREFIX");
-    return prefix && std::strstr(prefix, "com.termux") != nullptr;
+static void apply_mouse(const Config& cfg) {
+    if (cfg.mouse)
+        mousemask(ALL_MOUSE_EVENTS | REPORT_MOUSE_POSITION, nullptr);
+    else
+        mousemask(0, nullptr);
 }
 
 static bool find_forward(Buffer& buf, const std::string& q) {
@@ -54,6 +54,7 @@ static bool find_backward(Buffer& buf, const std::string& q) {
 
 static void reload_nanorc(const Config& cfg) {
     g_syntaxes.clear();
+    render_clear_style_cache();
     if (!cfg.syntax_on) return;
     if (cfg.nanorc_path.find('*') != std::string::npos) {
         glob_t g{};
@@ -115,6 +116,7 @@ static void show_help() {
         "  ^G              This help (any mode)",
         "  F2              Settings menu",
         "  Esc             Enter NORMAL mode",
+        "  Esc C / Esc H   Settings / help (any mode)",
         "  Tab             Insert spaces (tab width)",
         "",
         "NORMAL mode (after Esc):",
@@ -208,11 +210,12 @@ static void config_menu(Config& cfg) {
         "Line numbers",
         "Auto-indent",
         "Syntax highlighting",
+        "Mouse",
         "Reload nanorc",
         "Save settings",
         "Close",
     };
-    const int N = 7;
+    const int N = 8;
     int sel = 0;
 
     bool running = true;
@@ -242,6 +245,7 @@ static void config_menu(Config& cfg) {
             if (i == 1) val = cfg.line_numbers ? "[on]" : "[off]";
             if (i == 2) val = cfg.auto_indent  ? "[on]" : "[off]";
             if (i == 3) val = cfg.syntax_on    ? "[on]" : "[off]";
+            if (i == 4) val = cfg.mouse        ? "[on]" : "[off]";
             if (!val.empty()) {
                 int vp = get_pair(NAVI_TEAL, NAVI_SURFACE);
                 wattron(win, COLOR_PAIR(vp) | A_BOLD);
@@ -267,12 +271,14 @@ static void config_menu(Config& cfg) {
             case 1: cfg.line_numbers = !cfg.line_numbers; break;
             case 2: cfg.auto_indent  = !cfg.auto_indent;  break;
             case 3: cfg.syntax_on    = !cfg.syntax_on;    break;
-            case 4: reload_nanorc(cfg); break;
-            case 5: save_config(cfg);   break;
-            case 6: running = false;    break;
+            case 4: cfg.mouse        = !cfg.mouse;        break;
+            case 5: reload_nanorc(cfg); break;
+            case 6: save_config(cfg);   break;
+            case 7: running = false;    break;
             }
         }
     }
+    apply_mouse(cfg);
     delwin(win);
 }
 
@@ -282,8 +288,6 @@ int main(int argc, char** argv) {
     raw();
     noecho();
     keypad(stdscr, TRUE);
-    if (!running_in_termux())
-        mousemask(ALL_MOUSE_EVENTS | REPORT_MOUSE_POSITION, nullptr);
     set_escdelay(25);
     curs_set(1);
     palette_init();
@@ -294,6 +298,7 @@ int main(int argc, char** argv) {
         buf.filename = argv[1];
 
     Config cfg = load_config();
+    apply_mouse(cfg);
     reload_nanorc(cfg);
 
     Mode mode = MODE_INSERT;
@@ -347,8 +352,21 @@ int main(int argc, char** argv) {
             continue;
         }
 
+        if (ch == 27) {
+            timeout(25);
+            int c2 = getch();
+            timeout(-1);
+            if (c2 == 'c' || c2 == 'C') {
+                config_menu(cfg); reload_nanorc(cfg);
+                message = "Settings updated"; continue;
+            }
+            if (c2 == 'h' || c2 == 'H') { show_help(); continue; }
+            if (mode == MODE_INSERT) { mode = MODE_NORMAL; message = "-- NORMAL --"; }
+            if (c2 != ERR) ungetch(c2);
+            continue;
+        }
+
         if (mode == MODE_INSERT) {
-            if (ch == 27) { mode = MODE_NORMAL; message = "-- NORMAL --"; continue; }
             if (ch == 19) {                                    // ^S
                 if (buf.filename.empty()) {
                     std::string name;
