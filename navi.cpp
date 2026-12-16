@@ -123,6 +123,48 @@ static void hard_wrap_line(Buffer& buf, const Config& cfg) {
     buf.modified = true;
 }
 
+static void trim_trailing_ws(Buffer& buf) {
+    for (auto& l : buf.lines) {
+        size_t e = l.find_last_not_of(" \t");
+        l = (e == std::string::npos) ? "" : l.substr(0, e + 1);
+    }
+    buf.modified = true;
+}
+
+static void detab_buffer(Buffer& buf, int tab_width) {
+    for (auto& l : buf.lines) {
+        std::string out;
+        for (char c : l) {
+            if (c == '\t') {
+                int tw = tab_width - ((int)out.size() % tab_width);
+                out.append(tw, ' ');
+            } else {
+                out += c;
+            }
+        }
+        l = std::move(out);
+    }
+    buf.modified = true;
+}
+
+static void entab_buffer(Buffer& buf, int tab_width) {
+    for (auto& l : buf.lines) {
+        size_t i = 0;
+        int col = 0;
+        while (i < l.size() && (l[i] == ' ' || l[i] == '\t')) {
+            if (l[i] == ' ') col++;
+            else col += tab_width - (col % tab_width);
+            i++;
+        }
+        std::string out;
+        out.append(col / tab_width, '\t');
+        out.append(col % tab_width, ' ');
+        out += l.substr(i);
+        l = std::move(out);
+    }
+    buf.modified = true;
+}
+
 static void show_help() {
     static const std::vector<std::string> text = {
         "INSERT mode (default):",
@@ -160,6 +202,9 @@ static void show_help() {
         "  :e <file>       Open file (no argument reloads)",
         "  :e!             Discard changes and reload",
         "  :syntax on|off  Toggle syntax highlighting",
+        "  :syntax <name>  Force syntax (auto = detect again)",
+        "  :entab  :detab  Leading spaces to tabs / tabs to spaces",
+        "  :trim           Remove trailing whitespace",
         "  :config         Settings menu",
         "  :help           This help",
         "",
@@ -571,6 +616,21 @@ int main(int argc, char** argv) {
                         } else {
                             message = "Unknown syntax: " + name;
                         }
+                    }
+                    else if (cmd == "trim") {
+                        buf.push_undo();
+                        trim_trailing_ws(buf);
+                        message = "Trailing whitespace removed";
+                    }
+                    else if (cmd == "detab") {
+                        buf.push_undo();
+                        detab_buffer(buf, cfg.tab_width);
+                        message = "Tabs converted to spaces";
+                    }
+                    else if (cmd == "entab") {
+                        buf.push_undo();
+                        entab_buffer(buf, cfg.tab_width);
+                        message = "Leading spaces converted to tabs";
                     }
                     else if (cmd == "e" || cmd == "e!" ||
                              cmd.rfind("e ", 0) == 0 || cmd.rfind("e! ", 0) == 0) {
