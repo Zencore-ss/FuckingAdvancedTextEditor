@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- discover bundled syntax definitions from the build-configured Navi syntax directory by default
+
 ## [0.5.0]
 
 ### Features
