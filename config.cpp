@@ -6,7 +6,14 @@
 #include <sys/stat.h>
 
 std::string default_nanorc_path() {
-    return "/usr/share/nano/*.nanorc";   // Termux: $PREFIX/share/nano/*.nanorc
+#ifdef NAVI_SYNTAX_DIR
+    return std::string(NAVI_SYNTAX_DIR) + "/*.nanorc";
+#else
+    const char* prefix = getenv("PREFIX");
+    if (prefix && std::strstr(prefix, "com.termux"))
+        return std::string(prefix) + "/share/navi/syntax/*.nanorc";
+    return "/usr/share/navi/syntax/*.nanorc";
+#endif
 }
 
 static bool running_in_termux() {
