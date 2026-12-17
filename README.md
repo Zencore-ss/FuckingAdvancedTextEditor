@@ -27,8 +27,9 @@ cohesive pastel color palette.
 - `:entab` / `:detab` - convert leading spaces to tabs and back (both
   ways), `:trim` - strip trailing whitespace from the whole document
 - `:help` - scrollable key-binding cheat sheet
-- Mouse support: click to position the cursor, wheel to scroll (disabled on
-  Termux, so taps summon the soft keyboard as usual)
+- Mouse support: click to position the cursor, wheel to scroll (opt in/out
+  via the settings menu; off by default on Termux, so taps summon the soft
+  keyboard as usual)
 - File type shown in the status bar (e.g. `[c]`, `[python]`)
 - Works on Termux, konsole, xterm, desktop Linux, macOS
 
@@ -81,6 +82,7 @@ Insert mode:
     ^U   Paste         ^F   Find          F2   Config
     ^G   Help (any mode)
     Esc  Enter Normal
+    Esc+C / Esc+H  Config / Help (any mode)
 
 Normal mode:
     i    Insert        a    Append        A    Append at EOL
@@ -114,6 +116,7 @@ when you save settings from the F2 menu). Options:
     hard_wrap     0 or 1, default 0 (break lines at text_width while typing)
     text_width    integer, 8-512, default 80
     syntax        syntax name to force, empty = auto-detect from file name
+    mouse         0 or 1, default 1 (0 on Termux)
     nanorc        glob path of syntax files, default <syntax dir>/*.nanorc
 
 navi finds the bundled `syntax/` directory relative to the binary

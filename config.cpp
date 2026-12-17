@@ -2,14 +2,21 @@
 #include <fstream>
 #include <sstream>
 #include <cstdlib>
+#include <cstring>
 #include <sys/stat.h>
 
 std::string default_nanorc_path() {
     return "/usr/share/nano/*.nanorc";   // Termux: $PREFIX/share/nano/*.nanorc
 }
 
+static bool running_in_termux() {
+    const char* prefix = getenv("PREFIX");
+    return prefix && std::strstr(prefix, "com.termux") != nullptr;
+}
+
 Config load_config() {
     Config c;
+    if (running_in_termux()) c.mouse = false;
     const char* home = getenv("HOME");
     if (!home) { c.nanorc_path = default_nanorc_path(); return c; }
     std::ifstream f(std::string(home) + "/.config/navi/navi.conf");
@@ -27,6 +34,7 @@ Config load_config() {
         else if (k == "hard_wrap")    { int v; iss >> v; c.hard_wrap    = v; }
         else if (k == "text_width")   { iss >> c.text_width; }
         else if (k == "syntax")       { iss >> c.syntax_name; }
+        else if (k == "mouse")        { int v; iss >> v; c.mouse        = v; }
         else if (k == "nanorc") {
             std::string v; std::getline(iss, v);
             size_t a = v.find_first_not_of(" \t");
@@ -51,5 +59,6 @@ void save_config(const Config& c) {
     f << "hard_wrap "    << c.hard_wrap    << "\n";
     f << "text_width "   << c.text_width   << "\n";
     f << "syntax "       << c.syntax_name  << "\n";
+    f << "mouse "        << c.mouse        << "\n";
     f << "nanorc "       << c.nanorc_path  << "\n";
 }

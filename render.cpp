@@ -1,7 +1,61 @@
 #include "render.h"
 #include "palette.h"
 #include <ncurses.h>
+#include <unordered_map>
 #include <vector>
+
+namespace {
+
+struct LineStyle {
+    std::vector<int>   pairs;
+    std::vector<attr_t> attrs;
+};
+
+std::unordered_map<std::string, LineStyle> g_style_cache;
+const Syntax* g_style_syn = nullptr;
+bool g_style_syntax_on = false;
+
+const LineStyle& style_for(const std::string& l, const Syntax* syn,
+                           bool syntax_on, int default_pair)
+{
+    auto it = g_style_cache.find(l);
+    if (it != g_style_cache.end()) return it->second;
+
+    LineStyle st;
+    st.pairs.assign(l.size(), default_pair);
+    st.attrs.assign(l.size(), A_NORMAL);
+
+    if (syn && syntax_on && !l.empty()) {
+        for (const auto& r : syn->rules) {
+            auto begin = std::sregex_iterator(l.begin(), l.end(), r.re);
+            auto end   = std::sregex_iterator();
+            for (auto it2 = begin; it2 != end; ++it2) {
+                size_t s = it2->position();
+                size_t e = s + it2->length();
+                int fg = r.fg >= 0 ? r.fg : NAVI_TEXT;
+                int bg = r.bg >= 0 ? r.bg : NAVI_BASE;
+                int p  = get_pair(fg, bg);
+                for (size_t i = s; i < e && i < l.size(); ++i) {
+                    st.pairs[i] = p;
+                    if (r.bold)   st.attrs[i] |= A_BOLD;
+                    if (r.italic) st.attrs[i] |= A_ITALIC;
+                }
+            }
+        }
+    }
+
+    if (g_style_cache.size() >= 8192) g_style_cache.clear();
+    auto ins = g_style_cache.emplace(l, std::move(st));
+    return ins.first->second;
+}
+
+} // namespace
+
+void render_clear_style_cache()
+{
+    g_style_cache.clear();
+    g_style_syn = nullptr;
+}
 
 void render_draw(const Buffer& buf, const Config& cfg,
                  const Syntax* syn, Mode mode,
@@ -39,31 +93,17 @@ void render_draw(const Buffer& buf, const Config& cfg,
 
         const std::string& l = buf.lines[line_i];
 
-        // build per-column attributes
-        std::vector<int>   pairs(l.size(), default_pair);
-        std::vector<attr_t> attrs(l.size(), A_NORMAL);
-
-        if (syn && cfg.syntax_on && !l.empty()) {
-            for (const auto& r : syn->rules) {
-                auto begin = std::sregex_iterator(l.begin(), l.end(), r.re);
-                auto end   = std::sregex_iterator();
-                for (auto it = begin; it != end; ++it) {
-                    size_t s = it->position();
-                    size_t e = s + it->length();
-                    int fg = r.fg >= 0 ? r.fg : NAVI_TEXT;
-                    int bg = r.bg >= 0 ? r.bg : NAVI_BASE;
-                    int p  = get_pair(fg, bg);
-                    for (size_t i = s; i < e && i < l.size(); ++i) {
-                        pairs[i] = p;
-                        if (r.bold)   attrs[i] |= A_BOLD;
-                        if (r.italic) attrs[i] |= A_ITALIC;
-                    }
-                }
-            }
+        if (syn != g_style_syn || cfg.syntax_on != g_style_syntax_on) {
+            g_style_cache.clear();
+            g_style_syn = syn;
+            g_style_syntax_on = cfg.syntax_on;
         }
 
         int text_w = W - gutter;
         int col = 0;
+        const LineStyle& st = style_for(l, syn, cfg.syntax_on, default_pair);
+
+        int x = gutter;
         size_t start = 0;
         while (start < l.size() && col < buf.left + text_w) {
             size_t e = start + 1;
@@ -72,6 +112,11 @@ void render_draw(const Buffer& buf, const Config& cfg,
             attron(COLOR_PAIR(pairs[start]));
             attron(attrs[start]);
             for (size_t i = start; i < e && col < buf.left + text_w; ++i) {
+            while (e < l.size() && st.pairs[e] == st.pairs[start]
+                                && st.attrs[e] == st.attrs[start]) e++;
+            attron(COLOR_PAIR(st.pairs[start]));
+            attron(st.attrs[start]);
+            for (size_t i = start; i < e && x < W; ++i) {
                 unsigned char c = (unsigned char)l[i];
                 if (c == '\t') {
                     int tw = cfg.tab_width - (col % cfg.tab_width);
@@ -88,8 +133,8 @@ void render_draw(const Buffer& buf, const Config& cfg,
                     col++;
                 }
             }
-            attroff(attrs[start]);
-            attroff(COLOR_PAIR(pairs[start]));
+            attroff(st.attrs[start]);
+            attroff(COLOR_PAIR(st.pairs[start]));
             start = e;
         }
     }
