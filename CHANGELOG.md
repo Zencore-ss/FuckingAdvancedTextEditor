@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.5.0]
+
+### Features
+
+- open multiple files as switchable buffers (F3/F4, :n, :prev) (ce849e22)
+- add :entab, :detab and :trim whole-buffer whitespace commands (1a1d5a0e)
+- manual syntax selection via settings menu and :syntax command (b729e502)
+- Tab-key choice and optional hard wrap at a configurable text width (fbbfc1fc)
+- scroll horizontally through lines wider than the screen (24facfb8)
+- honor Esc C and Esc H as explicit mode-independent combos (3f58906c)
+- make mouse tracking opt in/out via a mouse setting (42a23035)
+
+### Fixes
+
+- corrected the merge conflict issues that occurred on PR#8 (38b7b162)
+- truncate the line in place when splitting it (206e7760)
+
+### Performance
+
+- cache per-line syntax highlighting across redraws (0d88d943)
+
+### Documentation
+
+- document horizontal scroll, wrap settings, syntax selection, whitespace commands; add ROADMAP (c8c30dae)
+
+### Maintenance
+
+- replace broken autotools workflow with lint and static analysis (bc703093)
+- build once in build.sh via make install (a2c8fe0a)
+
+
 ## [0.4.0]
 
 ### Features
