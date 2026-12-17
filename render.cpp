@@ -59,7 +59,8 @@ void render_clear_style_cache()
 
 void render_draw(const Buffer& buf, const Config& cfg,
                  const Syntax* syn, Mode mode,
-                 const std::string& prompt, const std::string& message)
+                 const std::string& prompt, const std::string& message,
+                 int buf_index, int buf_count)
 {
     int H, W;
     getmaxyx(stdscr, H, W);
@@ -98,12 +99,19 @@ void render_draw(const Buffer& buf, const Config& cfg,
             g_style_syntax_on = cfg.syntax_on;
         }
 
+        int text_w = W - gutter;
+        int col = 0;
         const LineStyle& st = style_for(l, syn, cfg.syntax_on, default_pair);
 
         int x = gutter;
         size_t start = 0;
-        while (start < l.size() && x < W) {
+        while (start < l.size() && col < buf.left + text_w) {
             size_t e = start + 1;
+            while (e < l.size() && pairs[e] == pairs[start]
+                                && attrs[e] == attrs[start]) e++;
+            attron(COLOR_PAIR(pairs[start]));
+            attron(attrs[start]);
+            for (size_t i = start; i < e && col < buf.left + text_w; ++i) {
             while (e < l.size() && st.pairs[e] == st.pairs[start]
                                 && st.attrs[e] == st.attrs[start]) e++;
             attron(COLOR_PAIR(st.pairs[start]));
@@ -111,13 +119,18 @@ void render_draw(const Buffer& buf, const Config& cfg,
             for (size_t i = start; i < e && x < W; ++i) {
                 unsigned char c = (unsigned char)l[i];
                 if (c == '\t') {
-                    int tw = cfg.tab_width - ((x - gutter) % cfg.tab_width);
-                    for (int k = 0; k < tw && x < W; ++k)
-                        mvaddch(row, x++, ' ');
+                    int tw = cfg.tab_width - (col % cfg.tab_width);
+                    for (int k = 0; k < tw && col < buf.left + text_w; ++k, ++col)
+                        if (col >= buf.left)
+                            mvaddch(row, gutter + col - buf.left, ' ');
                 } else if (c < 32) {
-                    mvaddch(row, x++, '?');
+                    if (col >= buf.left)
+                        mvaddch(row, gutter + col - buf.left, '?');
+                    col++;
                 } else if ((c & 0xC0) != 0x80) {   // skip UTF-8 continuation
-                    mvaddch(row, x++, c);
+                    if (col >= buf.left)
+                        mvaddch(row, gutter + col - buf.left, c);
+                    col++;
                 }
             }
             attroff(st.attrs[start]);
@@ -136,6 +149,9 @@ void render_draw(const Buffer& buf, const Config& cfg,
         (buf.filename.empty() ? "[No Name]" : buf.filename.c_str()) +
         (buf.modified ? " ●" : "");
     if (syn) status += " [" + syn->name + "]";
+    if (buf_count > 1)
+        status += " [" + std::to_string(buf_index + 1) + "/" +
+                  std::to_string(buf_count) + "]";
     status += "   L" + std::to_string(buf.cy + 1) + ":C" + std::to_string(buf.cx + 1);
     mvaddnstr(status_y, 0, status.c_str(), W);
     attroff(COLOR_PAIR(status_pair) | A_BOLD);
@@ -171,7 +187,7 @@ void render_draw(const Buffer& buf, const Config& cfg,
 
     // cursor
     int vy = buf.cy - buf.top;
-    int vx = buf.cx + gutter;
+    int vx = buf.cx - buf.left + gutter;
     if (vy >= 0 && vy < edit_h && vx >= 0 && vx < W)
         move(vy, vx);
 

@@ -6,6 +6,10 @@ struct Config {
     bool line_numbers  = true;
     bool auto_indent   = true;
     bool syntax_on     = true;
+    bool expand_tab    = true;
+    bool hard_wrap     = false;
+    int  text_width    = 80;
+    std::string syntax_name;
     bool mouse         = true;
     std::string nanorc_path;
 };

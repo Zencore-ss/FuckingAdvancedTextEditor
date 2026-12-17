@@ -26,11 +26,46 @@ box after building: no configuration directory is created until you save
 settings, and no other files are needed.
 .SH OPTIONS
 .TP
-.IB file
-Open
-.I file
-at startup. If it does not exist, a new buffer is created with that name
-and it is written on the first save.
+.IB file ...
+Open one or more files at startup, each in its own buffer; see
+.B BUFFERS .
+The shell expands wildcards before
+.B navi
+runs, and
+.B navi
+also expands arguments containing
+.BR * ,
+.B ?
+or
+.B [
+itself (sorted), so quoted patterns like
+.B "*/*"
+work too. Directories among the arguments are skipped. A file that does
+not exist or cannot be read becomes a new empty buffer with that name,
+written on the first save. Every file is loaded fully into memory at
+startup; opening very large sets of files costs proportional memory.
+.SH BUFFERS
+When more than one file is open, the status bar shows the current buffer
+as
+.BI [ i / N ] .
+.TP
+.B F3 / F4
+Move to the next / previous buffer (wraps around). Each buffer keeps its
+own cursor position, scroll state, undo history, and clipboard.
+.TP
+.BR :n " / " :prev
+Same, from the
+.B :
+prompt.
+.TP
+.BR Ctrl-X " / " :q " / " :wq
+Close the current buffer and move to the next;
+.B :wq
+saves first. Closing the last buffer exits
+.BR navi .
+Unsaved changes require a second
+.B Ctrl-X
+to close without saving.
 .SH INSERT MODE
 Insert mode is the default on startup.
 .TP
@@ -38,9 +73,10 @@ Insert mode is the default on startup.
 Save. If the buffer has no file name, prompts for one (Save as:).
 .TP
 .B Ctrl-X
-Exit. If the buffer has unsaved changes, a second
+Close the current buffer and move to the next one; on the last buffer it
+exits. If the buffer has unsaved changes, a second
 .B Ctrl-X
-force-quits without saving.
+closes it without saving.
 .TP
 .B Ctrl-K
 Cut the current line into the clipboard.
@@ -71,10 +107,30 @@ Enter Normal mode.
 .TP
 .B Tab
 Insert spaces according to
-.IR tab_width .
+.IR tab_width ,
+or a literal tab character when
+.B expand_tab
+is 0.
 .TP
 .B Arrows, Home, End, PgUp, PgDn, Backspace, Delete
 Standard cursor and editing behavior.
+.SH LONG LINES
+Lines longer than the screen scroll horizontally: moving the cursor past
+the right edge slides the view with it, and every command that reaches
+the end of the line (for example
+.B $
+in Normal mode) brings the tail of the line into view.
+With
+.B hard_wrap
+set to 1, lines are instead broken as you type at the last space before
+.IR text_width ,
+nano-style. Lines without a breakable space inside the limit are left
+long, and columns are counted in bytes like everywhere else in
+.BR navi .
+Soft wrapping (long lines displayed across several rows without changing
+the buffer) is planned; see
+.I docs/ROADMAP.md
+in the repository.
 .SH NORMAL MODE
 Enter with
 .BR Esc .
@@ -161,6 +217,27 @@ Discard unsaved changes and reload the current file, or force-open
 .BI :syntax " on|off"
 Toggle syntax highlighting at runtime.
 .TP
+.BI :syntax " name"
+Force the syntax definition named
+.I name
+(see the Syntax row in the settings menu for the available names).
+.TP
+.B :syntax auto
+Clear the forced syntax and detect it from the file name again.
+.TP
+.B :trim
+Remove trailing whitespace from every line.
+.TP
+.B :detab
+Replace every tab character with spaces, expanded to the next tab stop
+using
+.IR tab_width .
+.TP
+.B :entab
+Convert the leading whitespace of every line into tabs (padding the
+remainder with spaces) using
+.IR tab_width .
+.TP
 .B :config
 Open the settings menu.
 .TP
@@ -214,6 +291,25 @@ tab character. Default: 4.
 .B syntax_on
 0 or 1. Master switch for syntax highlighting. Default: 1.
 .TP
+.B expand_tab
+0 or 1. When 1 (default), the Tab key inserts
+.I tab_width
+spaces; when 0, it inserts a literal tab character.
+.TP
+.B hard_wrap
+0 or 1. When 1, lines are broken at the last space before
+.I text_width
+while typing. Default: 0.
+.TP
+.B text_width
+Integer from 8 to 512. Column limit used by
+.BR hard_wrap .
+Default: 80.
+.TP
+.B syntax
+Name of a syntax definition to force, overriding file-name detection
+(see the Syntax row in the settings menu). Empty means auto-detect.
+Default: empty.
 .B mouse
 0 or 1. Enable terminal mouse reporting (click to move the cursor, wheel
 to scroll). Default: 1 on desktop terminals, 0 on Termux.

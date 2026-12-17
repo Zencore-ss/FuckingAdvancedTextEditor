@@ -1,6 +1,7 @@
 #include "buffer.h"
 #include <fstream>
 #include <cstdio>
+#include <sys/stat.h>
 
 static const size_t kUndoLimit = 1000;
 
@@ -35,6 +36,8 @@ bool Buffer::redo() {
 }
 
 bool Buffer::load(const std::string& path) {
+    struct stat st;
+    if (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) return false;
     std::ifstream f(path);
     if (!f) return false;
     lines.clear();
@@ -45,7 +48,7 @@ bool Buffer::load(const std::string& path) {
     }
     if (lines.empty()) lines.push_back("");
     filename = path;
-    cy = cx = top = 0;
+    cy = cx = top = left = 0;
     modified = false;
     undo_stack.clear();
     redo_stack.clear();
