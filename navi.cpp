@@ -292,7 +292,7 @@ static void config_menu(Config& cfg) {
         "Save settings",
         "Close",
     };
-    const int N = 11;
+    const int N = 12;
     int sel = 0;
 
     bool running = true;
@@ -327,7 +327,7 @@ static void config_menu(Config& cfg) {
             if (i == 6) val = std::to_string(cfg.text_width);
             if (i == 7) val = cfg.syntax_name.empty() ? "[auto]"
                               : "[" + cfg.syntax_name + "]";
-            if (i == 4) val = cfg.mouse        ? "[on]" : "[off]";
+            if (i == 8) val = cfg.mouse        ? "[on]" : "[off]";
             if (!val.empty()) {
                 int vp = get_pair(NAVI_TEAL, NAVI_SURFACE);
                 wattron(win, COLOR_PAIR(vp) | A_BOLD);
@@ -374,13 +374,10 @@ static void config_menu(Config& cfg) {
             case 3: cfg.syntax_on    = !cfg.syntax_on;    break;
             case 4: cfg.expand_tab   = !cfg.expand_tab;   break;
             case 5: cfg.hard_wrap    = !cfg.hard_wrap;    break;
-            case 7: reload_nanorc(cfg); break;
-            case 8: save_config(cfg);   break;
-            case 9: running = false;    break;
-            case 4: cfg.mouse        = !cfg.mouse;        break;
-            case 5: reload_nanorc(cfg); break;
-            case 6: save_config(cfg);   break;
-            case 7: running = false;    break;
+            case 8: cfg.mouse        = !cfg.mouse;        break;
+            case 9: reload_nanorc(cfg); break;
+            case 10: save_config(cfg);   break;
+            case 11: running = false;    break;
             }
         }
     }

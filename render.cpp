@@ -103,21 +103,14 @@ void render_draw(const Buffer& buf, const Config& cfg,
         int col = 0;
         const LineStyle& st = style_for(l, syn, cfg.syntax_on, default_pair);
 
-        int x = gutter;
         size_t start = 0;
         while (start < l.size() && col < buf.left + text_w) {
             size_t e = start + 1;
-            while (e < l.size() && pairs[e] == pairs[start]
-                                && attrs[e] == attrs[start]) e++;
-            attron(COLOR_PAIR(pairs[start]));
-            attron(attrs[start]);
-            for (size_t i = start; i < e && col < buf.left + text_w; ++i) {
             while (e < l.size() && st.pairs[e] == st.pairs[start]
                                 && st.attrs[e] == st.attrs[start]) e++;
             attron(COLOR_PAIR(st.pairs[start]));
             attron(st.attrs[start]);
-            for (size_t i = start; i < e && x < W; ++i) {
-                unsigned char c = (unsigned char)l[i];
+            for (size_t i = start; i < e && col < buf.left + text_w; ++i) {               unsigned char c = (unsigned char)l[i];
                 if (c == '\t') {
                     int tw = cfg.tab_width - (col % cfg.tab_width);
                     for (int k = 0; k < tw && col < buf.left + text_w; ++k, ++col)
