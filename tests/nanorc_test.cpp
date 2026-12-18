@@ -1,0 +1,79 @@
+#include "nanorc.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <unistd.h>
+
+static bool expect(bool condition, const char* description) {
+    if (!condition) std::cerr << "FAIL: " << description << '\n';
+    return condition;
+}
+
+int main() {
+    char path[] = "/tmp/navi-nanorc-test-XXXXXX";
+    int fd = mkstemp(path);
+    if (fd < 0) {
+        std::cerr << "FAIL: could not create temporary nanorc file\n";
+        return 1;
+    }
+
+    const std::string source =
+        "syntax \"python-test\" \"\\\\.py$\"\n"
+        "header \"^#!.*\\\\<python\\\\>\"\n"
+        "header \"^#.*python-mode\"\n"
+        "color green \"\\\\<if\\\\>\"\n"
+        "syntax \"shell-test\" \"\\\\.sh$\"\n"
+        "header \"^#!.*\\\\<sh\\\\>\"\n"
+        "syntax \"default\"\n"
+        "color green \"valid-rule\"\n"
+        "color red \"[\"\n";
+
+    const ssize_t written = write(fd, source.data(), source.size());
+    close(fd);
+    if (written != static_cast<ssize_t>(source.size())) {
+        unlink(path);
+        std::cerr << "FAIL: could not write temporary nanorc file\n";
+        return 1;
+    }
+
+    const auto syntaxes = load_nanorc(path);
+    unlink(path);
+
+    bool ok = true;
+    ok &= expect(syntaxes.size() == 3, "all syntax blocks are retained");
+
+    const Syntax* python_header = pick_syntax(
+        syntaxes, "extensionless", "#!/usr/bin/env python3");
+    ok &= expect(python_header && python_header->name == "python-test",
+                 "first header directive matches a Python shebang");
+
+    const Syntax* python_modeline = pick_syntax(
+        syntaxes, "extensionless", "# vim: set filetype=python-mode");
+    ok &= expect(python_modeline && python_modeline->name == "python-test",
+                 "second header directive is retained and matched");
+
+    const Syntax* shell_header = pick_syntax(
+        syntaxes, "extensionless", "#!/bin/sh");
+    ok &= expect(shell_header && shell_header->name == "shell-test",
+                 "nano word-boundary escapes match shell shebang");
+
+    const Syntax* filename_priority = pick_syntax(
+        syntaxes, "script.py", "#!/bin/sh");
+    ok &= expect(filename_priority && filename_priority->name == "python-test",
+                 "filename matches take priority over header matches");
+
+    const Syntax* fallback = pick_syntax(syntaxes, "unknown", "plain text");
+    ok &= expect(fallback && fallback->name == "default",
+                 "default syntax remains the final fallback");
+
+    const auto default_it = std::find_if(
+        syntaxes.begin(), syntaxes.end(),
+        [](const Syntax& syntax) { return syntax.name == "default"; });
+    ok &= expect(default_it != syntaxes.end() && default_it->rules.size() == 1,
+                 "an invalid color regex does not discard valid color rules");
+
+    if (ok) std::cout << "nanorc parser tests passed\n";
+    return ok ? 0 : 1;
+}
