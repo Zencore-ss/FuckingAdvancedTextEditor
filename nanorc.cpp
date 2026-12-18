@@ -126,10 +126,7 @@ std::vector<Syntax> load_nanorc(const std::string& path) {
             std::string spec;
             if (!(iss >> spec)) continue;
             std::string rx;
-            std::getline(iss, rx);
-            size_t a2 = rx.find_first_not_of(" \t");
-            if (a2 == std::string::npos) continue;
-            rx = unquote(rx.substr(a2));
+            if (!read_quoted(iss, rx)) continue;
 
             ColorRule cr;
             parse_color_spec(spec, cr);
