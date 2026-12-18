@@ -1,5 +1,56 @@
 # Changelog
 
+## [0.6.0]
+
+### Features
+
+- Merge pull request #14 from Zencore-ss/feat/settings-guidance-reconciled (6f206a5e)
+- reconcile settings guidance and build fixes (243d014b)
+- reconcile settings guidance and build fixes (ca7e16a0)
+- reconcile settings guidance and build fixes (0e374188)
+- reconcile settings guidance and build fixes (0aec3007)
+- Merge pull request #12 from Zencore-ss/feat/responsive-dialogs (ffb865dc)
+- make help and settings dialogs resize-aware (08895080)
+- detect syntax from file headers (1940c5b6)
+- parse nanorc header directives (4e2f7c7a)
+- model nanorc header matchers (9672e90d)
+
+### Fixes
+
+- use escape-preserving quoted parser for color rules (f27eb6e9)
+- preserve nanorc regex escapes when parsing quoted values (33d012e7)
+- avoid temporary reference in settings detail (891e4e0a)
+- match all nanorc headers and nano word boundaries (f08da0f0)
+- retain multiple nanorc header matchers (f61e55b1)
+- remove nanorc color parser leak (8d225685)
+- isolate invalid nanorc regex rules (1f9dab0c)
+- discover bundled syntax definitions by default (414b5551)
+
+### Documentation
+
+- record nanorc parser regression tests (a185b941)
+- record responsive dialog behavior (e754acbb)
+- record nanorc header matching fixes (8e643f92)
+- record nanorc header detection (ee84dabe)
+- record bundled syntax discovery fix (3ac5bacd)
+- add shared agent discussion notebook (f2a88fd0)
+
+### Maintenance
+
+- remove unavailable CodeQL upload job (5015f510)
+- add CodeQL C++ security analysis (871b131f)
+- reject whitespace errors in build changes (90bb7c4f)
+- add sanitizer tests and clang build (73daafb3)
+- run strict analysis on development and main (a315b53c)
+- scope build checks to integration and release branches (55b2b819)
+- leave changelog management to SemVer Forge (724fe500)
+- use a whole-word Python shebang fixture (5d10e380)
+- correct nanorc regex fixtures (cd98b409)
+- cover nanorc header matching and regex isolation (b5723689)
+- add nanorc parser test target (10f12fa6)
+- bumped version and testigg new build artifact. (8270d554)
+
+
 ## Unreleased
 
 ### Added
