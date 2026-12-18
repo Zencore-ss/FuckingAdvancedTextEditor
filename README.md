@@ -82,7 +82,6 @@ Insert mode:
     ^U   Paste         ^F   Find          F2   Config
     ^G   Help (any mode)
     Esc  Enter Normal
-    Esc+C / Esc+H  Config / Help (any mode)
 
 Normal mode:
     i    Insert        a    Append        A    Append at EOL
@@ -93,7 +92,6 @@ Normal mode:
     u    Undo          ^R   Redo
     ^S   Save          ^X   Exit          ^F   Find
     n    Next match    N    Previous match
-    C    Config menu   H    Help (also F2)
     :w   Save          :q   Quit          :wq  Save + quit
     :e <file>  Open file (:e! discards changes)
     :syntax on|off   Toggle highlighting
