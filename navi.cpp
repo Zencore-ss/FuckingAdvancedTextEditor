@@ -395,8 +395,8 @@ static void config_menu(Config& cfg) {
 
         int detail_pair = get_pair(NAVI_SUBTEXT, NAVI_SURFACE);
         wattron(win, COLOR_PAIR(detail_pair));
-        const std::string& detail = feedback.empty()
-            ? std::string(descriptions[sel]) : feedback;
+        const std::string detail = feedback.empty()
+            ? descriptions[sel] : feedback;
         mvwaddnstr(win, mh - 2, 1, detail.c_str(), mw - 2);
         wattroff(win, COLOR_PAIR(detail_pair));
         wrefresh(win);
