@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <sys/stat.h>
+#include <algorithm>
 
 std::string default_nanorc_path() {
 #ifdef NAVI_SYNTAX_DIR
@@ -41,6 +42,8 @@ Config load_config() {
         else if (k == "syntax")       iss >> c.syntax_name;
         else if (k == "mouse")        { int v; if (iss >> v) c.mouse = v != 0; }
     }
+    c.tab_width = std::max(1, std::min(16, c.tab_width));
+    c.text_width = std::max(8, std::min(512, c.text_width));
     return c;
 }
 
