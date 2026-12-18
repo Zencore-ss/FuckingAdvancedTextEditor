@@ -15,6 +15,7 @@
 
 static std::vector<Syntax> g_syntaxes;
 static std::string g_last_search;
+static std::string g_nanorc_status = "Syntax files have not been loaded yet.";
 
 static void apply_mouse(const Config& cfg) {
     if (cfg.mouse)
@@ -59,18 +60,42 @@ static bool find_backward(Buffer& buf, const std::string& q) {
 static void reload_nanorc(const Config& cfg) {
     g_syntaxes.clear();
     render_clear_style_cache();
-    if (!cfg.syntax_on) return;
+    if (!cfg.syntax_on) {
+        g_nanorc_status = "Syntax highlighting is disabled.";
+        return;
+    }
+
+    size_t files_loaded = 0;
     if (cfg.nanorc_path.find('*') != std::string::npos) {
         glob_t g{};
-        if (glob(cfg.nanorc_path.c_str(), 0, nullptr, &g) == 0) {
+        const int result = glob(cfg.nanorc_path.c_str(), 0, nullptr, &g);
+        if (result == 0) {
+            files_loaded = g.gl_pathc;
             for (size_t i = 0; i < g.gl_pathc; ++i) {
-                auto s = load_nanorc(g.gl_pathv[i]);
-                for (auto& x : s) g_syntaxes.push_back(std::move(x));
+                auto syntaxes = load_nanorc(g.gl_pathv[i]);
+                for (auto& syntax : syntaxes)
+                    g_syntaxes.push_back(std::move(syntax));
             }
             globfree(&g);
+        } else {
+            g_nanorc_status = "No syntax files matched: " + cfg.nanorc_path;
+            return;
         }
     } else {
-        g_syntaxes = load_nanorc(cfg.nanorc_path);
+        auto syntaxes = load_nanorc(cfg.nanorc_path);
+        if (!syntaxes.empty()) files_loaded = 1;
+        for (auto& syntax : syntaxes)
+            g_syntaxes.push_back(std::move(syntax));
+    }
+
+    if (files_loaded == 0) {
+        g_nanorc_status = "Could not read syntax file: " + cfg.nanorc_path;
+    } else if (g_syntaxes.empty()) {
+        g_nanorc_status = "Read " + std::to_string(files_loaded) +
+            " file(s), but found no syntax definitions.";
+    } else {
+        g_nanorc_status = "Loaded " + std::to_string(g_syntaxes.size()) +
+            " syntax definitions from " + std::to_string(files_loaded) + " file(s).";
     }
 }
 
@@ -425,7 +450,11 @@ static void config_menu(Config& cfg) {
         int ch = wgetch(win);
         delwin(win);
         if (ch == 27 || ch == 'q' || ch == 3) running = false;
-        else if (ch == KEY_RESIZE) clearok(stdscr, TRUE);
+        else if (ch == KEY_RESIZE) {
+            clearok(stdscr, TRUE);
+            erase();
+            refresh();
+        }
         else if (ch == KEY_UP) { sel = (sel - 1 + N) % N; feedback.clear(); }
         else if (ch == KEY_DOWN) { sel = (sel + 1) % N; feedback.clear(); }
         else if (ch == KEY_LEFT || ch == KEY_RIGHT) {
@@ -483,8 +512,7 @@ static void config_menu(Config& cfg) {
                 break;
             case 9:
                 reload_nanorc(cfg);
-                feedback = "Nanorc reloaded: " + std::to_string(g_syntaxes.size()) +
-                           " syntax definitions loaded";
+                feedback = g_nanorc_status;
                 break;
             case 10:
                 feedback = save_config(cfg) ? "Settings saved to ~/.config/navi/navi.conf"
@@ -588,7 +616,7 @@ int main(int argc, char** argv) {
 
         int ch = getch();
         if (ch == KEY_F(2)) { config_menu(cfg); reload_nanorc(cfg);
-                              message = "Settings updated"; continue; }
+                              message = g_nanorc_status; continue; }
         if (ch == KEY_F(3)) {
             cur = (cur + 1) % buffers.size();
             message = "Buffer " + std::to_string(cur + 1) + "/" +
@@ -756,7 +784,7 @@ int main(int argc, char** argv) {
                             buf.clipboard = buf.line(); } break;
             case 'p': buf.push_undo(); buf.paste_clip();     break;
             case 'C': config_menu(cfg); reload_nanorc(cfg);
-                      message = "Settings updated"; break;
+                      message = g_nanorc_status; break;
             case 'H': show_help(); break;
             case 'u': message = buf.undo() ? "Undo" : "Nothing to undo"; break;
             case 18:  message = buf.redo() ? "Redo" : "Nothing to redo"; break;
