@@ -91,8 +91,12 @@ std::vector<Syntax> load_nanorc(const std::string& path) {
 
             ColorRule cr;
             parse_color_spec(spec, cr);
-            cr.re = compile_ere(rx);
-            cur->rules.push_back(std::move(cr));
+            try {
+                cr.re = compile_ere(rx);
+                cur->rules.push_back(std::move(cr));
+            } catch (const std::regex_error&) {
+                // An invalid rule must not prevent other syntax rules from loading.
+            }
         }
         // include / header / magic / linter / formatter ignored for now
     }
@@ -102,12 +106,12 @@ std::vector<Syntax> load_nanorc(const std::string& path) {
 const Syntax* pick_syntax(const std::vector<Syntax>& syns,
                           const std::string& filename,
                           const std::string& first_line) {
-    for (const auto& s : syns) {
+    for (const auto& s : syns)
         if (s.has_file_re && !filename.empty() &&
             std::regex_search(filename, s.file_re)) return &s;
+    for (const auto& s : syns)
         if (s.has_header_re && !first_line.empty() &&
             std::regex_search(first_line, s.header_re)) return &s;
-    }
     for (const auto& s : syns)
         if (s.name == "default") return &s;
     return nullptr;
