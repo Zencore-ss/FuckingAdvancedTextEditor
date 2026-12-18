@@ -81,6 +81,25 @@ int main() {
     ok &= expect(default_it != syntaxes.end() && default_it->rules.size() == 1,
                  "an invalid color regex does not discard valid color rules");
 
+    glob_t bundled{};
+    const int glob_result = glob("syntax/*.nanorc", 0, nullptr, &bundled);
+    ok &= expect(glob_result == 0 && bundled.gl_pathc >= 20,
+                 "bundled syntax files are discoverable");
+    std::vector<Syntax> bundled_syntaxes;
+    if (glob_result == 0) {
+        for (size_t i = 0; i < bundled.gl_pathc; ++i) {
+            auto loaded = load_nanorc(bundled.gl_pathv[i]);
+            for (auto& syntax : loaded)
+                bundled_syntaxes.push_back(std::move(syntax));
+        }
+    }
+    globfree(&bundled);
+    ok &= expect(!bundled_syntaxes.empty(),
+                 "bundled syntax files produce syntax definitions");
+    const Syntax* bundled_shell = pick_syntax(bundled_syntaxes, "script.sh");
+    ok &= expect(bundled_shell && bundled_shell->name == "sh",
+                 "bundled shell syntax matches a .sh filename");
+
     if (ok) std::cout << "nanorc parser tests passed\n";
     return ok ? 0 : 1;
 }
