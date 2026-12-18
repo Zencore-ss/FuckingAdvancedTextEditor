@@ -30,7 +30,7 @@ int main() {
         "syntax default\n"
         "color green \"valid-rule\"\n"
         "color red \"[\"\n"
-        "syntax awk \"\\\\.awk$\"\n";
+        "syntax awk \"\\.awk$\"\n";
 
     const ssize_t written = write(fd, source.data(), source.size());
     close(fd);
