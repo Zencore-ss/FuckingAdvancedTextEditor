@@ -52,12 +52,18 @@ Config load_config() {
     return c;
 }
 
-void save_config(const Config& c) {
+bool save_config(const Config& c) {
     const char* home = getenv("HOME");
-    if (!home) return;
-    std::string dir = std::string(home) + "/.config/navi";
+    if (!home) return false;
+
+    std::string config_dir = std::string(home) + "/.config";
+    std::string dir = config_dir + "/navi";
+    mkdir(config_dir.c_str(), 0755);
     mkdir(dir.c_str(), 0755);
+
     std::ofstream f(dir + "/navi.conf");
+    if (!f) return false;
+
     f << "tab_width "    << c.tab_width    << "\n";
     f << "line_numbers " << c.line_numbers << "\n";
     f << "auto_indent "  << c.auto_indent  << "\n";
@@ -68,4 +74,6 @@ void save_config(const Config& c) {
     f << "syntax "       << c.syntax_name  << "\n";
     f << "mouse "        << c.mouse        << "\n";
     f << "nanorc "       << c.nanorc_path  << "\n";
+    f.flush();
+    return static_cast<bool>(f);
 }

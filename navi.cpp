@@ -307,17 +307,32 @@ static void config_menu(Config& cfg) {
         "Save settings",
         "Close",
     };
+    const char* descriptions[] = {
+        "Number of columns inserted by a Tab when spaces are selected.",
+        "Show or hide the line-number gutter beside the document.",
+        "Copy leading whitespace when creating a new line.",
+        "Enable or disable syntax matching and color highlighting.",
+        "Choose spaces or a literal tab character for the Tab key.",
+        "Split document lines at the configured text width while editing.",
+        "Column limit used by hard wrapping. It does not soft-wrap display.",
+        "Select a loaded syntax definition, or Auto for filename detection.",
+        "Enable or disable mouse reporting and pointer navigation.",
+        "Reload syntax definitions from the configured nanorc path.",
+        "Write the current settings to ~/.config/navi/navi.conf.",
+        "Close this menu and return to the editor.",
+    };
     const int N = 12;
     int sel = 0;
     int top = 0;
+    std::string feedback;
     bool running = true;
 
     while (running) {
         int H, W;
         getmaxyx(stdscr, H, W);
-        int mw = std::min(52, W - 2);
-        int mh = std::min(N + 4, H - 2);
-        if (mw < 20 || mh < 5) {
+        int mw = std::min(58, W - 2);
+        int mh = std::min(N + 5, H - 2);
+        if (mw < 20 || mh < 8) {
             erase();
             mvaddnstr(0, 0, "Terminal too small for settings. Resize or press q to close.", W);
             refresh();
@@ -326,7 +341,7 @@ static void config_menu(Config& cfg) {
             continue;
         }
 
-        int visible_rows = mh - 4;
+        int visible_rows = mh - 5;
         if (sel < top) top = sel;
         if (sel >= top + visible_rows) top = sel - visible_rows + 1;
         top = std::max(0, std::min(top, N - visible_rows));
@@ -361,10 +376,10 @@ static void config_menu(Config& cfg) {
             std::string val;
             if (i == 0) val = std::to_string(cfg.tab_width);
             if (i == 1) val = cfg.line_numbers ? "[on]" : "[off]";
-            if (i == 2) val = cfg.auto_indent  ? "[on]" : "[off]";
-            if (i == 3) val = cfg.syntax_on    ? "[on]" : "[off]";
-            if (i == 4) val = cfg.expand_tab   ? "[spaces]" : "[tab char]";
-            if (i == 5) val = cfg.hard_wrap    ? "[on]" : "[off]";
+            if (i == 2) val = cfg.auto_indent ? "[on]" : "[off]";
+            if (i == 3) val = cfg.syntax_on ? "[on]" : "[off]";
+            if (i == 4) val = cfg.expand_tab ? "[spaces]" : "[tab char]";
+            if (i == 5) val = cfg.hard_wrap ? "[on]" : "[off]";
             if (i == 6) val = std::to_string(cfg.text_width);
             if (i == 7) val = cfg.syntax_name.empty() ? "[auto]"
                               : "[" + cfg.syntax_name + "]";
@@ -377,23 +392,32 @@ static void config_menu(Config& cfg) {
                 wattroff(win, COLOR_PAIR(vp) | A_BOLD);
             }
         }
+
+        int detail_pair = get_pair(NAVI_SUBTEXT, NAVI_SURFACE);
+        wattron(win, COLOR_PAIR(detail_pair));
+        const std::string detail = feedback.empty()
+            ? descriptions[sel] : feedback;
+        mvwaddnstr(win, mh - 2, 1, detail.c_str(), mw - 2);
+        wattroff(win, COLOR_PAIR(detail_pair));
         wrefresh(win);
 
         int ch = wgetch(win);
         delwin(win);
         if (ch == 27 || ch == 'q' || ch == 3) running = false;
         else if (ch == KEY_RESIZE) clearok(stdscr, TRUE);
-        else if (ch == KEY_UP) sel = (sel - 1 + N) % N;
-        else if (ch == KEY_DOWN) sel = (sel + 1) % N;
+        else if (ch == KEY_UP) { sel = (sel - 1 + N) % N; feedback.clear(); }
+        else if (ch == KEY_DOWN) { sel = (sel + 1) % N; feedback.clear(); }
         else if (ch == KEY_LEFT || ch == KEY_RIGHT) {
             int dir = (ch == KEY_RIGHT) ? 1 : -1;
             if (sel == 0) {
                 cfg.tab_width += dir;
                 cfg.tab_width = std::max(1, std::min(16, cfg.tab_width));
+                feedback = "Tab width: " + std::to_string(cfg.tab_width);
             }
             if (sel == 6) {
                 cfg.text_width += 4 * dir;
                 cfg.text_width = std::max(8, std::min(512, cfg.text_width));
+                feedback = "Text width: " + std::to_string(cfg.text_width);
             }
             if (sel == 7) {
                 std::vector<std::string> names{""};
@@ -406,19 +430,48 @@ static void config_menu(Config& cfg) {
                     if (names[k] == cfg.syntax_name) { idx = k; break; }
                 idx = (idx + names.size() + dir) % names.size();
                 cfg.syntax_name = names[idx];
+                feedback = "Syntax: " + (cfg.syntax_name.empty() ? std::string("Auto")
+                                                                   : cfg.syntax_name);
             }
         }
         else if (ch == '\n' || ch == KEY_ENTER) {
             switch (sel) {
-            case 1: cfg.line_numbers = !cfg.line_numbers; break;
-            case 2: cfg.auto_indent  = !cfg.auto_indent;  break;
-            case 3: cfg.syntax_on    = !cfg.syntax_on;    break;
-            case 4: cfg.expand_tab   = !cfg.expand_tab;   break;
-            case 5: cfg.hard_wrap    = !cfg.hard_wrap;    break;
-            case 8: cfg.mouse        = !cfg.mouse;        break;
-            case 9: reload_nanorc(cfg); break;
-            case 10: save_config(cfg); break;
-            case 11: running = false; break;
+            case 1:
+                cfg.line_numbers = !cfg.line_numbers;
+                feedback = std::string("Line numbers ") + (cfg.line_numbers ? "enabled" : "disabled");
+                break;
+            case 2:
+                cfg.auto_indent = !cfg.auto_indent;
+                feedback = std::string("Auto-indent ") + (cfg.auto_indent ? "enabled" : "disabled");
+                break;
+            case 3:
+                cfg.syntax_on = !cfg.syntax_on;
+                feedback = std::string("Syntax highlighting ") + (cfg.syntax_on ? "enabled" : "disabled");
+                break;
+            case 4:
+                cfg.expand_tab = !cfg.expand_tab;
+                feedback = std::string("Tab inserts ") + (cfg.expand_tab ? "spaces" : "a tab character");
+                break;
+            case 5:
+                cfg.hard_wrap = !cfg.hard_wrap;
+                feedback = std::string("Hard wrap ") + (cfg.hard_wrap ? "enabled" : "disabled");
+                break;
+            case 8:
+                cfg.mouse = !cfg.mouse;
+                feedback = std::string("Mouse support ") + (cfg.mouse ? "enabled" : "disabled");
+                break;
+            case 9:
+                reload_nanorc(cfg);
+                feedback = "Nanorc reloaded: " + std::to_string(g_syntaxes.size()) +
+                           " syntax definitions loaded";
+                break;
+            case 10:
+                feedback = save_config(cfg) ? "Settings saved to ~/.config/navi/navi.conf"
+                                            : "Could not save settings. Check HOME and permissions.";
+                break;
+            case 11:
+                running = false;
+                break;
             }
         }
     }
@@ -533,7 +586,6 @@ int main(int argc, char** argv) {
         if (ch == KEY_MOUSE) {
             MEVENT ev;
             if (getmouse(&ev) == OK) {
-                int gutter = cfg.line_numbers ? 6 : 0;
                 if (ev.bstate & (BUTTON1_PRESSED | BUTTON1_RELEASED | BUTTON1_CLICKED)) {
                     if (ev.y >= 0 && ev.y < edit_h) {
                         int line_i = buf.top + ev.y;

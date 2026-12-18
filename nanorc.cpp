@@ -31,10 +31,25 @@ static std::regex compile_ere(const std::string& s) {
                       std::regex::extended | std::regex::optimize);
 }
 
-static std::string unquote(const std::string& s) {
-    if (s.size() >= 2 && s.front() == '"' && s.back() == '"')
-        return s.substr(1, s.size() - 2);
-    return s;
+static bool read_quoted(std::istringstream& input, std::string& value) {
+    input >> std::ws;
+    if (input.get() != '"') return false;
+
+    value.clear();
+    char c;
+    while (input.get(c)) {
+        if (c == '"') return true;
+        if (c == '\\' && input.peek() == '"') {
+            input.get(c);
+            value += '"';
+        } else if (c == '\\' && input.peek() == '\\') {
+            input.get(c);
+            value += '\\';
+        } else {
+            value += c;
+        }
+    }
+    return false;
 }
 
 static void parse_color_spec(const std::string& spec, ColorRule& cr) {
@@ -86,9 +101,9 @@ std::vector<Syntax> load_nanorc(const std::string& path) {
 
         if (cmd == "syntax") {
             Syntax s;
-            iss >> std::quoted(s.name);
+            read_quoted(iss, s.name);
             std::string frx;
-            if (iss >> std::quoted(frx)) {
+            if (read_quoted(iss, frx)) {
                 try {
                     s.file_re = compile_ere(frx);
                     s.has_file_re = true;
@@ -100,7 +115,7 @@ std::vector<Syntax> load_nanorc(const std::string& path) {
             cur = &out.back();
         } else if (cmd == "header" && cur) {
             std::string rx;
-            if (iss >> std::quoted(rx)) {
+            if (read_quoted(iss, rx)) {
                 try {
                     cur->header_res.push_back(compile_ere(rx));
                 } catch (const std::regex_error&) {
@@ -111,10 +126,7 @@ std::vector<Syntax> load_nanorc(const std::string& path) {
             std::string spec;
             if (!(iss >> spec)) continue;
             std::string rx;
-            std::getline(iss, rx);
-            size_t a2 = rx.find_first_not_of(" \t");
-            if (a2 == std::string::npos) continue;
-            rx = unquote(rx.substr(a2));
+            if (!read_quoted(iss, rx)) continue;
 
             ColorRule cr;
             parse_color_spec(spec, cr);

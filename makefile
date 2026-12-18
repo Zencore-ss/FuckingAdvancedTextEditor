@@ -31,7 +31,7 @@ test: .nanorc-test
 	rm -f .nanorc-test
 
 .nanorc-test: tests/nanorc_test.cpp nanorc.cpp nanorc.h palette.cpp palette.h
-	$(CXX) $(CXXFLAGS) tests/nanorc_test.cpp nanorc.cpp palette.cpp -o $@ $(LDFLAGS) $(LDLIBS)
+	$(CXX) $(CXXFLAGS) -I. tests/nanorc_test.cpp nanorc.cpp palette.cpp -o $@ $(LDFLAGS) $(LDLIBS)
 
 clean:
 	rm -f navi .nanorc-test
