@@ -60,8 +60,8 @@ int main() {
 
     {
         std::ofstream config(home / ".config" / "navi" / "navi.conf");
-        config << "tab_width 0\\n";
-        config << "text_width 900\\n";
+        config << "tab_width 0\n";
+        config << "text_width 900\n";
     }
     const Config bounded = load_config();
     ok &= bounded.tab_width == 1;
