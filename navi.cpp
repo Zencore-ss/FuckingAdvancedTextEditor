@@ -218,28 +218,46 @@ static void show_help() {
         "  :n  :prev       Same via the : prompt",
         "  ^X  :q          Close current buffer (quit on the last)",
         "",
-        "q or Esc closes help. j/k scroll. ^C cancels.",
+        "q or Esc closes help. j/k scroll vertically.",
+        "Left/right (or h/l) scroll horizontally. Ctrl-C cancels.",
     };
 
-    int H, W; getmaxyx(stdscr, H, W);
-    int wh = H - 4;
-    int ww = W < 46 ? W : 46;
-    if (wh < 6 || ww < 16) return;
-    int wy = (H - wh) / 2, wx = (W - ww) / 2;
-    if (wx < 0) wx = 0;
-
-    WINDOW* win = newwin(wh, ww, wy, wx);
-    if (!win) return;
-    keypad(win, TRUE);
+    size_t longest = 0;
+    for (const auto& line : text)
+        longest = std::max(longest, line.size());
 
     int top = 0;
-    int maxtop = (int)text.size() - (wh - 2);
-    if (maxtop < 0) maxtop = 0;
-
+    int left = 0;
     bool running = true;
     while (running) {
-        int pair = get_pair(NAVI_TEXT, NAVI_SURFACE);
-        wbkgd(win, COLOR_PAIR(pair));
+        int H, W;
+        getmaxyx(stdscr, H, W);
+        int wh = H - 2;
+        int ww = W - 2;
+        if (wh > 24) wh = 24;
+        if (ww > 76) ww = 76;
+
+        if (wh < 6 || ww < 16) {
+            erase();
+            mvaddnstr(0, 0, "Terminal too small for help. Resize or press q to close.", W);
+            refresh();
+            int ch = getch();
+            if (ch == 'q' || ch == 27 || ch == 3) running = false;
+            continue;
+        }
+
+        int visible_rows = wh - 2;
+        int max_top = std::max(0, static_cast<int>(text.size()) - visible_rows);
+        int max_left = std::max(0, static_cast<int>(longest) - (ww - 2));
+        top = std::min(top, max_top);
+        left = std::min(left, max_left);
+
+        int wy = (H - wh) / 2;
+        int wx = (W - ww) / 2;
+        WINDOW* win = newwin(wh, ww, wy, wx);
+        if (!win) return;
+        keypad(win, TRUE);
+        wbkgd(win, COLOR_PAIR(get_pair(NAVI_TEXT, NAVI_SURFACE)));
         werase(win);
         box(win, 0, 0);
 
@@ -250,34 +268,31 @@ static void show_help() {
 
         for (int row = 1; row < wh - 1; ++row) {
             int i = top + row - 1;
-            if (i >= (int)text.size()) break;
-            mvwaddnstr(win, row, 1, text[i].c_str(), ww - 2);
+            if (i >= static_cast<int>(text.size())) break;
+            const std::string visible = text[i].substr(static_cast<size_t>(left),
+                                                        static_cast<size_t>(ww - 2));
+            mvwaddnstr(win, row, 1, visible.c_str(), ww - 2);
         }
         wrefresh(win);
 
         int ch = wgetch(win);
+        delwin(win);
         if (ch == 27 || ch == 'q' || ch == 3) running = false;
-        else if (ch == KEY_UP || ch == 'k') { if (top > 0) top--; }
-        else if (ch == KEY_DOWN || ch == 'j') { if (top < maxtop) top++; }
-        else if (ch == KEY_PPAGE) { top -= wh - 3; if (top < 0) top = 0; }
-        else if (ch == KEY_NPAGE) { top += wh - 3; if (top > maxtop) top = maxtop; }
+        else if (ch == KEY_UP || ch == 'k') { if (top > 0) --top; }
+        else if (ch == KEY_DOWN || ch == 'j') { if (top < max_top) ++top; }
+        else if (ch == KEY_PPAGE) top = std::max(0, top - visible_rows);
+        else if (ch == KEY_NPAGE) top = std::min(max_top, top + visible_rows);
+        else if (ch == KEY_LEFT || ch == 'h') { if (left > 0) --left; }
+        else if (ch == KEY_RIGHT || ch == 'l') { if (left < max_left) ++left; }
+        else if (ch == KEY_HOME) left = 0;
+        else if (ch == KEY_END) left = max_left;
+        else if (ch == KEY_RESIZE) clearok(stdscr, TRUE);
     }
-    delwin(win);
+    touchwin(stdscr);
+    refresh();
 }
 
 static void config_menu(Config& cfg) {
-    int H, W; getmaxyx(stdscr, H, W);
-    int mw = 52;
-    int mh = 16;
-    if (W < mw) mw = W;
-    if (H < mh || mw < 20) return;
-    int my = (H - mh) / 2, mx = (W - mw) / 2;
-    if (mx < 0) mx = 0;
-
-    WINDOW* win = newwin(mh, mw, my, mx);
-    if (!win) return;
-    keypad(win, TRUE);
-
     const char* items[] = {
         "Tab width",
         "Line numbers",
@@ -294,9 +309,33 @@ static void config_menu(Config& cfg) {
     };
     const int N = 12;
     int sel = 0;
-
+    int top = 0;
     bool running = true;
+
     while (running) {
+        int H, W;
+        getmaxyx(stdscr, H, W);
+        int mw = std::min(52, W - 2);
+        int mh = std::min(N + 4, H - 2);
+        if (mw < 20 || mh < 5) {
+            erase();
+            mvaddnstr(0, 0, "Terminal too small for settings. Resize or press q to close.", W);
+            refresh();
+            int ch = getch();
+            if (ch == 'q' || ch == 27 || ch == 3) running = false;
+            continue;
+        }
+
+        int visible_rows = mh - 4;
+        if (sel < top) top = sel;
+        if (sel >= top + visible_rows) top = sel - visible_rows + 1;
+        top = std::max(0, std::min(top, N - visible_rows));
+
+        int my = (H - mh) / 2;
+        int mx = (W - mw) / 2;
+        WINDOW* win = newwin(mh, mw, my, mx);
+        if (!win) return;
+        keypad(win, TRUE);
         wbkgd(win, COLOR_PAIR(get_pair(NAVI_TEXT, NAVI_SURFACE)));
         werase(win);
         box(win, 0, 0);
@@ -306,15 +345,17 @@ static void config_menu(Config& cfg) {
         mvwaddstr(win, 0, 2, " navi settings ");
         wattroff(win, COLOR_PAIR(title_pair) | A_BOLD);
 
-        for (int i = 0; i < N; ++i) {
+        for (int row = 0; row < visible_rows; ++row) {
+            int i = top + row;
+            if (i >= N) break;
+            int y = row + 2;
             int pair = (i == sel)
                 ? get_pair(NAVI_BASE, NAVI_LAVENDER)
                 : get_pair(NAVI_TEXT, NAVI_SURFACE);
             wattron(win, COLOR_PAIR(pair));
             std::string label = (i == sel) ? "▶ " : "  ";
             label += items[i];
-            while ((int)label.size() < mw - 2) label += ' ';
-            mvwaddnstr(win, i + 2, 1, label.c_str(), mw - 2);
+            mvwaddnstr(win, y, 1, label.c_str(), mw - 2);
             wattroff(win, COLOR_PAIR(pair));
 
             std::string val;
@@ -327,39 +368,39 @@ static void config_menu(Config& cfg) {
             if (i == 6) val = std::to_string(cfg.text_width);
             if (i == 7) val = cfg.syntax_name.empty() ? "[auto]"
                               : "[" + cfg.syntax_name + "]";
-            if (i == 8) val = cfg.mouse        ? "[on]" : "[off]";
-            if (!val.empty()) {
+            if (i == 8) val = cfg.mouse ? "[on]" : "[off]";
+            if (!val.empty() && static_cast<int>(val.size()) < mw - 3) {
                 int vp = get_pair(NAVI_TEAL, NAVI_SURFACE);
                 wattron(win, COLOR_PAIR(vp) | A_BOLD);
-                mvwaddstr(win, i + 2, mw - 2 - (int)val.size(), val.c_str());
+                mvwaddnstr(win, y, mw - 2 - static_cast<int>(val.size()),
+                           val.c_str(), static_cast<int>(val.size()));
                 wattroff(win, COLOR_PAIR(vp) | A_BOLD);
             }
         }
         wrefresh(win);
 
         int ch = wgetch(win);
+        delwin(win);
         if (ch == 27 || ch == 'q' || ch == 3) running = false;
-        else if (ch == KEY_UP)   sel = (sel - 1 + N) % N;
+        else if (ch == KEY_RESIZE) clearok(stdscr, TRUE);
+        else if (ch == KEY_UP) sel = (sel - 1 + N) % N;
         else if (ch == KEY_DOWN) sel = (sel + 1) % N;
         else if (ch == KEY_LEFT || ch == KEY_RIGHT) {
             int dir = (ch == KEY_RIGHT) ? 1 : -1;
             if (sel == 0) {
                 cfg.tab_width += dir;
-                if (cfg.tab_width < 1)  cfg.tab_width = 1;
-                if (cfg.tab_width > 16) cfg.tab_width = 16;
+                cfg.tab_width = std::max(1, std::min(16, cfg.tab_width));
             }
             if (sel == 6) {
                 cfg.text_width += 4 * dir;
-                if (cfg.text_width < 8)   cfg.text_width = 8;
-                if (cfg.text_width > 512) cfg.text_width = 512;
+                cfg.text_width = std::max(8, std::min(512, cfg.text_width));
             }
             if (sel == 7) {
-                std::vector<std::string> names;
-                names.push_back("");
-                for (const auto& s : g_syntaxes)
-                    if (!s.name.empty() &&
-                        std::find(names.begin(), names.end(), s.name) == names.end())
-                        names.push_back(s.name);
+                std::vector<std::string> names{""};
+                for (const auto& syntax : g_syntaxes)
+                    if (!syntax.name.empty() &&
+                        std::find(names.begin(), names.end(), syntax.name) == names.end())
+                        names.push_back(syntax.name);
                 size_t idx = 0;
                 for (size_t k = 0; k < names.size(); ++k)
                     if (names[k] == cfg.syntax_name) { idx = k; break; }
@@ -376,13 +417,14 @@ static void config_menu(Config& cfg) {
             case 5: cfg.hard_wrap    = !cfg.hard_wrap;    break;
             case 8: cfg.mouse        = !cfg.mouse;        break;
             case 9: reload_nanorc(cfg); break;
-            case 10: save_config(cfg);   break;
-            case 11: running = false;    break;
+            case 10: save_config(cfg); break;
+            case 11: running = false; break;
             }
         }
     }
     apply_mouse(cfg);
-    delwin(win);
+    touchwin(stdscr);
+    refresh();
 }
 
 static void close_buffer(std::vector<Buffer>& buffers, size_t& cur, bool& running) {
