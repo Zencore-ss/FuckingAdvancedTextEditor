@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- add contextual descriptions and visible action feedback to the settings menu
+- report configuration save failures and create the configuration directory hierarchy when needed
+
+
 ### Fixed
 
 - discover bundled syntax definitions from the build-configured Navi syntax directory by default
