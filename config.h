@@ -11,7 +11,6 @@ struct Config {
     int  text_width    = 80;
     std::string syntax_name;
     bool mouse         = true;
-    std::string nanorc_path;
 };
 
 Config      load_config();
