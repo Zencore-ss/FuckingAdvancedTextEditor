@@ -315,8 +315,14 @@ Default: empty.
 to scroll). Default: 1 on desktop terminals, 0 on Termux.
 .TP
 .BI nanorc
-A glob path of syntax definition files. Default:
-.IB <syntax dir> /*.nanorc .
+A glob path of syntax definition files. Navi uses the configured path
+only when it matches readable files. If a saved path is stale or unreadable,
+Navi falls back to the compiled
+.B NAVI_SYNTAX_DIR ,
+then
+.B $PREFIX/share/navi/syntax/*.nanorc
+(on Termux), then
+.B /usr/share/navi/syntax/*.nanorc .
 Relative paths are not expanded against HOME.
 .PP
 Unknown keys and malformed values are ignored; the built-in defaults
