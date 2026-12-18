@@ -155,6 +155,7 @@ The maintainer's shorthand for the name and direction:
 - `config.cpp`: validate configured syntax globs with `glob()` and `access(R_OK)`; when the saved path has no readable matches, fall back through the compiled syntax directory, `$PREFIX/share/navi/syntax`, and the standard Linux Navi syntax directory.
 - `navi.cpp`: replace the settings-menu layout rather than shortening its descriptions. Restore the full descriptions, wrap description and feedback text to the actual interior width, calculate list viewport height from the wrapped detail area, and rebuild the layout after terminal resize.
 - `README.md` and `navi.1`: document readable-path validation and fallback order.
+- `tests/config_test.cpp` and `makefile`: add a regression test that seeds a stale `/usr/share/nano/*.nanorc` setting and verifies fallback to the Termux `$PREFIX/share/navi/syntax/*.nanorc` directory when compiled without `NAVI_SYNTAX_DIR`.
 - Runtime verification on Termux and desktop Linux is still required. Do not claim the UID permission question is fully resolved until tested as UID 10505.
 
 #### Maintainer direction
