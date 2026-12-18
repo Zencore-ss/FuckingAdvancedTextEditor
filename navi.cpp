@@ -337,18 +337,18 @@ static void config_menu(Config& cfg) {
         "Close",
     };
     const char* descriptions[] = {
-        "Spaces inserted by the Tab key.",
-        "Show or hide line numbers.",
-        "Copy leading whitespace on new lines.",
-        "Enable or disable syntax colors.",
-        "Insert spaces or a tab character.",
-        "Split long lines while editing.",
-        "Column limit used by hard wrap.",
-        "Choose syntax, or use automatic detection.",
-        "Enable or disable mouse input.",
-        "Reload syntax files from the configured path.",
-        "Save settings to the navi config file.",
-        "Return to the editor.",
+        "Number of columns inserted by a Tab when spaces are selected.",
+        "Show or hide the line-number gutter beside the document.",
+        "Copy leading whitespace when creating a new line.",
+        "Enable or disable syntax matching and color highlighting.",
+        "Choose spaces or a literal tab character for the Tab key.",
+        "Split document lines at the configured text width while editing.",
+        "Column limit used by hard wrapping. It does not soft-wrap display.",
+        "Select a loaded syntax definition, or Auto for filename detection.",
+        "Enable or disable mouse reporting and pointer navigation.",
+        "Reload syntax definitions from the configured nanorc path.",
+        "Write the current settings to ~/.config/navi/navi.conf.",
+        "Close this menu and return to the editor.",
     };
     const int N = 12;
     int sel = 0;
@@ -356,27 +356,67 @@ static void config_menu(Config& cfg) {
     std::string feedback;
     bool running = true;
 
+    const auto wrap_text = [](const std::string& text, int width) {
+        std::vector<std::string> lines;
+        if (width < 1) return lines;
+
+        size_t pos = 0;
+        while (pos < text.size()) {
+            while (pos < text.size() && text[pos] == ' ') ++pos;
+            if (pos >= text.size()) break;
+
+            size_t end = std::min(pos + static_cast<size_t>(width), text.size());
+            if (end < text.size()) {
+                size_t split = text.rfind(' ', end);
+                if (split != std::string::npos && split >= pos)
+                    end = split;
+            }
+            if (end == pos) end = std::min(pos + static_cast<size_t>(width), text.size());
+
+            lines.push_back(text.substr(pos, end - pos));
+            pos = end;
+        }
+        if (lines.empty()) lines.emplace_back();
+        return lines;
+    };
+
     while (running) {
         int H, W;
         getmaxyx(stdscr, H, W);
-        int mw = std::min(58, W - 2);
-        int mh = std::min(N + 6, H - 2);
-        if (mw < 46 || mh < 9) {
+        const int mw = std::min(58, W - 2);
+        if (mw < 30 || H < 9) {
             erase();
             mvaddnstr(0, 0, "Terminal too small for settings. Resize or press q to close.", W);
             refresh();
-            int ch = getch();
+            const int ch = getch();
             if (ch == 'q' || ch == 27 || ch == 3) running = false;
             continue;
         }
 
-        int visible_rows = mh - 6;
+        const int detail_width = mw - 2;
+        const std::string detail = feedback.empty()
+            ? descriptions[sel] : feedback;
+        const std::vector<std::string> detail_lines = wrap_text(detail, detail_width);
+        const int detail_rows = static_cast<int>(detail_lines.size());
+        const int max_height = H - 2;
+        const int visible_rows = std::min(N, max_height - detail_rows - 5);
+        if (visible_rows < 1) {
+            erase();
+            mvaddnstr(0, 0, "Terminal too small to display settings and full descriptions.", W);
+            mvaddnstr(1, 0, "Resize or press q to close.", W);
+            refresh();
+            const int ch = getch();
+            if (ch == 'q' || ch == 27 || ch == 3) running = false;
+            continue;
+        }
+
+        const int mh = visible_rows + detail_rows + 5;
         if (sel < top) top = sel;
         if (sel >= top + visible_rows) top = sel - visible_rows + 1;
         top = std::max(0, std::min(top, N - visible_rows));
 
-        int my = (H - mh) / 2;
-        int mx = (W - mw) / 2;
+        const int my = (H - mh) / 2;
+        const int mx = (W - mw) / 2;
         WINDOW* win = newwin(mh, mw, my, mx);
         if (!win) return;
         keypad(win, TRUE);
@@ -384,16 +424,16 @@ static void config_menu(Config& cfg) {
         werase(win);
         box(win, 0, 0);
 
-        int title_pair = get_pair(NAVI_MAUVE, NAVI_SURFACE);
+        const int title_pair = get_pair(NAVI_MAUVE, NAVI_SURFACE);
         wattron(win, COLOR_PAIR(title_pair) | A_BOLD);
         mvwaddstr(win, 0, 2, " navi settings ");
         wattroff(win, COLOR_PAIR(title_pair) | A_BOLD);
 
         for (int row = 0; row < visible_rows; ++row) {
-            int i = top + row;
+            const int i = top + row;
             if (i >= N) break;
-            int y = row + 2;
-            int pair = (i == sel)
+            const int y = row + 1;
+            const int pair = (i == sel)
                 ? get_pair(NAVI_BASE, NAVI_LAVENDER)
                 : get_pair(NAVI_TEXT, NAVI_SURFACE);
             wattron(win, COLOR_PAIR(pair));
@@ -414,7 +454,7 @@ static void config_menu(Config& cfg) {
                               : "[" + cfg.syntax_name + "]";
             if (i == 8) val = cfg.mouse ? "[on]" : "[off]";
             if (!val.empty() && static_cast<int>(val.size()) < mw - 3) {
-                int vp = get_pair(NAVI_TEAL, NAVI_SURFACE);
+                const int vp = get_pair(NAVI_TEAL, NAVI_SURFACE);
                 wattron(win, COLOR_PAIR(vp) | A_BOLD);
                 mvwaddnstr(win, y, mw - 2 - static_cast<int>(val.size()),
                            val.c_str(), static_cast<int>(val.size()));
@@ -422,32 +462,24 @@ static void config_menu(Config& cfg) {
             }
         }
 
-        int detail_pair = get_pair(NAVI_SUBTEXT, NAVI_SURFACE);
+        const int divider_y = visible_rows + 1;
+        mvwhline(win, divider_y, 1, ACS_HLINE, mw - 2);
+
+        const int detail_pair = get_pair(NAVI_SUBTEXT, NAVI_SURFACE);
         wattron(win, COLOR_PAIR(detail_pair));
-        const std::string detail = feedback.empty()
-            ? descriptions[sel] : feedback;
-        const int detail_width = mw - 2;
-        std::string detail_line = detail;
-        if (static_cast<int>(detail_line.size()) > detail_width) {
-            size_t split = detail_line.rfind(' ', static_cast<size_t>(detail_width));
-            if (split == std::string::npos || split == 0)
-                split = static_cast<size_t>(detail_width);
-            mvwaddnstr(win, mh - 4, 1, detail_line.substr(0, split).c_str(), detail_width);
-            size_t next = detail_line.find_first_not_of(' ', split);
-            if (next != std::string::npos)
-                mvwaddnstr(win, mh - 3, 1, detail_line.substr(next).c_str(), detail_width);
-        } else {
-            mvwaddnstr(win, mh - 3, 1, detail_line.c_str(), detail_width);
-        }
+        for (int row = 0; row < detail_rows; ++row)
+            mvwaddnstr(win, visible_rows + 2 + row, 1,
+                       detail_lines[row].c_str(), detail_width);
         wattroff(win, COLOR_PAIR(detail_pair));
+
         const std::string keys = "Arrows move/change  Enter apply  Esc close";
-        int hint_pair = get_pair(NAVI_PEACH, NAVI_SURFACE);
+        const int hint_pair = get_pair(NAVI_PEACH, NAVI_SURFACE);
         wattron(win, COLOR_PAIR(hint_pair));
         mvwaddnstr(win, mh - 2, 1, keys.c_str(), detail_width);
         wattroff(win, COLOR_PAIR(hint_pair));
         wrefresh(win);
 
-        int ch = wgetch(win);
+        const int ch = wgetch(win);
         delwin(win);
         if (ch == 27 || ch == 'q' || ch == 3) running = false;
         else if (ch == KEY_RESIZE) {
@@ -458,7 +490,7 @@ static void config_menu(Config& cfg) {
         else if (ch == KEY_UP) { sel = (sel - 1 + N) % N; feedback.clear(); }
         else if (ch == KEY_DOWN) { sel = (sel + 1) % N; feedback.clear(); }
         else if (ch == KEY_LEFT || ch == KEY_RIGHT) {
-            int dir = (ch == KEY_RIGHT) ? 1 : -1;
+            const int dir = (ch == KEY_RIGHT) ? 1 : -1;
             if (sel == 0) {
                 cfg.tab_width += dir;
                 cfg.tab_width = std::max(1, std::min(16, cfg.tab_width));
