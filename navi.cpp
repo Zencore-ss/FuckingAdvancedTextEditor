@@ -203,7 +203,7 @@ static void show_help() {
         "  ^U              Paste line",
         "  ^F              Search",
         "  ^G              This help (any mode)",
-        "  F2              Settings menu",
+        "  F2              Settings menu (any mode)",
         "  Esc             Enter NORMAL mode",
         "  Tab             Insert spaces (tab width)",
         "",
@@ -240,8 +240,8 @@ static void show_help() {
         "  :n  :prev       Same via the : prompt",
         "  ^X  :q          Close current buffer (quit on the last)",
         "",
-        "q or Esc closes help. j/k scroll vertically.",
-        "Left/right (or h/l) scroll horizontally. Ctrl-C cancels.",
+        "q or Esc closes help. j/k or Up/Down scroll vertically.",
+        "Left/right or h/l scroll horizontally. Ctrl-C cancels.",
     };
 
     size_t longest = 0;
