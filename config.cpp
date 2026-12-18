@@ -4,6 +4,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <sys/stat.h>
+#include <glob.h>
+#include <unistd.h>
+#include <vector>
 
 std::string default_nanorc_path() {
 #ifdef NAVI_SYNTAX_DIR
@@ -14,6 +17,24 @@ std::string default_nanorc_path() {
         return std::string(prefix) + "/share/navi/syntax/*.nanorc";
     return "/usr/share/navi/syntax/*.nanorc";
 #endif
+}
+
+static bool has_readable_nanorc(const std::string& path) {
+    if (path.empty()) return false;
+
+    glob_t matches{};
+    const int result = glob(path.c_str(), 0, nullptr, &matches);
+    if (result != 0) return false;
+
+    bool readable = false;
+    for (size_t i = 0; i < matches.gl_pathc; ++i) {
+        if (access(matches.gl_pathv[i], R_OK) == 0) {
+            readable = true;
+            break;
+        }
+    }
+    globfree(&matches);
+    return readable;
 }
 
 static bool running_in_termux() {
@@ -48,6 +69,22 @@ Config load_config() {
             if (a != std::string::npos) c.nanorc_path = v.substr(a);
         }
     }
+    const char* prefix = getenv("PREFIX");
+    std::vector<std::string> candidates;
+    if (!c.nanorc_path.empty()) candidates.push_back(c.nanorc_path);
+    candidates.push_back(default_nanorc_path());
+    if (prefix && *prefix)
+        candidates.push_back(std::string(prefix) + "/share/navi/syntax/*.nanorc");
+    candidates.push_back("/usr/share/navi/syntax/*.nanorc");
+
+    for (const auto& candidate : candidates) {
+        if (has_readable_nanorc(candidate)) {
+            c.nanorc_path = candidate;
+            return c;
+        }
+    }
+
+    // Keep an explicitly configured path for an actionable reload diagnostic.
     if (c.nanorc_path.empty()) c.nanorc_path = default_nanorc_path();
     return c;
 }
