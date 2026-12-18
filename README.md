@@ -115,15 +115,12 @@ when you save settings from the F2 menu). Options:
     text_width    integer, 8-512, default 80
     syntax        syntax name to force, empty = auto-detect from file name
     mouse         0 or 1, default 1 (0 on Termux)
-    nanorc        glob path of syntax files, default <syntax dir>/*.nanorc
 
-Navi validates the configured `nanorc` glob before using it. If a
-saved path no longer matches readable syntax files (for example, a Linux
-`/usr/share/nano/*.nanorc` path carried into Termux), it falls back to the
-compiled `NAVI_SYNTAX_DIR`, then `$PREFIX/share/navi/syntax/*.nanorc`,
-then the standard Linux `/usr/share/navi/syntax/*.nanorc` location.
-The check runs as Navi's current user, so unreadable files are not treated
-as available syntax definitions.
+The syntax directory is application-owned and is not stored in the user
+configuration. Source-tree builds use the bundled `syntax/` directory.
+The install target compiles the installed directory into the program,
+using `$PREFIX/share/navi/syntax` on Termux and the selected install
+prefix on desktop Linux.
 
 ## Syntax highlighting
 
