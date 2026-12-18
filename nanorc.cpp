@@ -52,6 +52,12 @@ static bool read_quoted(std::istringstream& input, std::string& value) {
     return false;
 }
 
+static bool read_token_or_quoted(std::istringstream& input, std::string& value) {
+    input >> std::ws;
+    if (input.peek() == '"') return read_quoted(input, value);
+    return static_cast<bool>(input >> value);
+}
+
 static void parse_color_spec(const std::string& spec, ColorRule& cr) {
     std::vector<std::string> parts;
     std::string cur;
@@ -101,7 +107,7 @@ std::vector<Syntax> load_nanorc(const std::string& path) {
 
         if (cmd == "syntax") {
             Syntax s;
-            read_quoted(iss, s.name);
+            if (!read_token_or_quoted(iss, s.name)) continue;
             std::string frx;
             if (read_quoted(iss, frx)) {
                 try {
