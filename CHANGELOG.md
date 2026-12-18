@@ -4,6 +4,7 @@
 
 ### Added
 
+- add a `make test` target covering nanorc header matching, multiple header directives, filename priority, and invalid-regex isolation
 - parse multiple nanorc `header` matchers per syntax and recognize nano word-boundary escapes in regex patterns
 - detect syntax from the first line of a file
 
