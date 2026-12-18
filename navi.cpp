@@ -462,7 +462,8 @@ int main(int argc, char** argv) {
                 for (const auto& s : g_syntaxes)
                     if (s.name == cfg.syntax_name) { active = &s; break; }
             if (!active)
-                active = pick_syntax(g_syntaxes, buf.filename);
+                active = pick_syntax(g_syntaxes, buf.filename,
+                                          buf.lines.empty() ? "" : buf.lines.front());
         }
 
         render_draw(buf, cfg, active, mode, prompt, message,

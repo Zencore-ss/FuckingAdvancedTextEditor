@@ -4,12 +4,31 @@
 #include <sstream>
 #include <iomanip>
 
-static std::regex compile_ere(const std::string& s) {
-    try {
-        return std::regex(s, std::regex::extended | std::regex::optimize);
-    } catch (...) {
-        return std::regex("$^");   // never matches
+static std::string translate_nano_boundaries(const std::string& pattern) {
+    std::string translated;
+    translated.reserve(pattern.size());
+
+    for (size_t i = 0; i < pattern.size(); ++i) {
+        if (pattern[i] == '\\' && i + 1 < pattern.size()) {
+            if (pattern[i + 1] == '<') {
+                translated += "(^|[^[:alnum:]_])";
+                ++i;
+                continue;
+            }
+            if (pattern[i + 1] == '>') {
+                translated += "($|[^[:alnum:]_])";
+                ++i;
+                continue;
+            }
+        }
+        translated += pattern[i];
     }
+    return translated;
+}
+
+static std::regex compile_ere(const std::string& s) {
+    return std::regex(translate_nano_boundaries(s),
+                      std::regex::extended | std::regex::optimize);
 }
 
 static std::string unquote(const std::string& s) {
@@ -39,8 +58,13 @@ static void parse_color_spec(const std::string& spec, ColorRule& cr) {
         cr.fg = color_from_name(colors[0], br);
         if (br) cr.bold = true;
     }
-    cr.bg = colors.size() >= 2 ? color_from_name(colors[1], *new bool)
-                               : -1;
+    if (colors.size() >= 2) {
+        bool background_bright = false;
+        cr.bg = color_from_name(colors[1], background_bright);
+        if (background_bright) cr.bold = true;
+    } else {
+        cr.bg = -1;
+    }
 }
 
 std::vector<Syntax> load_nanorc(const std::string& path) {
@@ -65,11 +89,24 @@ std::vector<Syntax> load_nanorc(const std::string& path) {
             iss >> std::quoted(s.name);
             std::string frx;
             if (iss >> std::quoted(frx)) {
-                s.file_re = compile_ere(frx);
-                s.has_file_re = true;
+                try {
+                    s.file_re = compile_ere(frx);
+                    s.has_file_re = true;
+                } catch (const std::regex_error&) {
+                    s.has_file_re = false;
+                }
             }
             out.push_back(std::move(s));
             cur = &out.back();
+        } else if (cmd == "header" && cur) {
+            std::string rx;
+            if (iss >> std::quoted(rx)) {
+                try {
+                    cur->header_res.push_back(compile_ere(rx));
+                } catch (const std::regex_error&) {
+                    // Keep other valid header matchers for this syntax.
+                }
+            }
         } else if (cmd == "color" && cur) {
             std::string spec;
             if (!(iss >> spec)) continue;
@@ -81,19 +118,29 @@ std::vector<Syntax> load_nanorc(const std::string& path) {
 
             ColorRule cr;
             parse_color_spec(spec, cr);
-            cr.re = compile_ere(rx);
-            cur->rules.push_back(std::move(cr));
+            try {
+                cr.re = compile_ere(rx);
+                cur->rules.push_back(std::move(cr));
+            } catch (const std::regex_error&) {
+                // An invalid rule must not prevent other syntax rules from loading.
+            }
         }
-        // include / header / magic / linter / formatter ignored for now
+        // include / magic / linter / formatter are not implemented yet.
     }
     return out;
 }
 
 const Syntax* pick_syntax(const std::vector<Syntax>& syns,
-                          const std::string& filename) {
+                          const std::string& filename,
+                          const std::string& first_line) {
     for (const auto& s : syns)
         if (s.has_file_re && !filename.empty() &&
             std::regex_search(filename, s.file_re)) return &s;
+    for (const auto& s : syns) {
+        if (first_line.empty()) continue;
+        for (const auto& header_re : s.header_res)
+            if (std::regex_search(first_line, header_re)) return &s;
+    }
     for (const auto& s : syns)
         if (s.name == "default") return &s;
     return nullptr;
