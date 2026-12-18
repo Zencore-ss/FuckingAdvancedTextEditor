@@ -46,7 +46,7 @@ int main() {
     ok &= expect(syntaxes.size() == 3, "all syntax blocks are retained");
 
     const Syntax* python_header = pick_syntax(
-        syntaxes, "extensionless", "#!/usr/bin/env python3");
+        syntaxes, "extensionless", "#!/usr/bin/env python");
     ok &= expect(python_header && python_header->name == "python-test",
                  "first header directive matches a Python shebang");
 
