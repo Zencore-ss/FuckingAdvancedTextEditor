@@ -558,7 +558,6 @@ int main(int argc, char** argv) {
         if (ch == KEY_MOUSE) {
             MEVENT ev;
             if (getmouse(&ev) == OK) {
-                int gutter = cfg.line_numbers ? 6 : 0;
                 if (ev.bstate & (BUTTON1_PRESSED | BUTTON1_RELEASED | BUTTON1_CLICKED)) {
                     if (ev.y >= 0 && ev.y < edit_h) {
                         int line_i = buf.top + ev.y;
