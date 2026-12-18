@@ -286,7 +286,11 @@ static void show_help() {
         else if (ch == KEY_RIGHT || ch == 'l') { if (left < max_left) ++left; }
         else if (ch == KEY_HOME) left = 0;
         else if (ch == KEY_END) left = max_left;
-        else if (ch == KEY_RESIZE) clearok(stdscr, TRUE);
+        else if (ch == KEY_RESIZE) {
+            clearok(stdscr, TRUE);
+            erase();
+            refresh();
+        }
     }
     touchwin(stdscr);
     refresh();
@@ -331,8 +335,8 @@ static void config_menu(Config& cfg) {
         int H, W;
         getmaxyx(stdscr, H, W);
         int mw = std::min(58, W - 2);
-        int mh = std::min(N + 5, H - 2);
-        if (mw < 20 || mh < 8) {
+        int mh = std::min(N + 6, H - 2);
+        if (mw < 20 || mh < 9) {
             erase();
             mvaddnstr(0, 0, "Terminal too small for settings. Resize or press q to close.", W);
             refresh();
@@ -341,7 +345,7 @@ static void config_menu(Config& cfg) {
             continue;
         }
 
-        int visible_rows = mh - 5;
+        int visible_rows = mh - 6;
         if (sel < top) top = sel;
         if (sel >= top + visible_rows) top = sel - visible_rows + 1;
         top = std::max(0, std::min(top, N - visible_rows));
@@ -397,8 +401,25 @@ static void config_menu(Config& cfg) {
         wattron(win, COLOR_PAIR(detail_pair));
         const std::string detail = feedback.empty()
             ? descriptions[sel] : feedback;
-        mvwaddnstr(win, mh - 2, 1, detail.c_str(), mw - 2);
+        const int detail_width = mw - 2;
+        std::string detail_line = detail;
+        if (static_cast<int>(detail_line.size()) > detail_width) {
+            size_t split = detail_line.rfind(' ', static_cast<size_t>(detail_width));
+            if (split == std::string::npos || split == 0)
+                split = static_cast<size_t>(detail_width);
+            mvwaddnstr(win, mh - 3, 1, detail_line.substr(0, split).c_str(), detail_width);
+            size_t next = detail_line.find_first_not_of(' ', split);
+            if (next != std::string::npos)
+                mvwaddnstr(win, mh - 2, 1, detail_line.substr(next).c_str(), detail_width);
+        } else {
+            mvwaddnstr(win, mh - 2, 1, detail_line.c_str(), detail_width);
+        }
         wattroff(win, COLOR_PAIR(detail_pair));
+        const std::string keys = "Up/Down select  Left/Right adjust  Enter act  Esc close";
+        int hint_pair = get_pair(NAVI_PEACH, NAVI_SURFACE);
+        wattron(win, COLOR_PAIR(hint_pair));
+        mvwaddnstr(win, mh - 1, 1, keys.c_str(), detail_width);
+        wattroff(win, COLOR_PAIR(hint_pair));
         wrefresh(win);
 
         int ch = wgetch(win);
