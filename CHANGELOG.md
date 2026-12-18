@@ -4,7 +4,8 @@
 
 ### Added
 
-- parse nanorc `header` matchers and detect syntax from the first line of a file
+- parse multiple nanorc `header` matchers per syntax and recognize nano word-boundary escapes in regex patterns
+- detect syntax from the first line of a file
 
 ### Fixed
 
