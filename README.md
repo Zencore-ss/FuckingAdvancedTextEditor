@@ -119,11 +119,13 @@ when you save settings from the F2 menu). Options:
     mouse         0 or 1, default 1 (0 on Termux)
     nanorc        glob path of syntax files, default <syntax dir>/*.nanorc
 
-navi finds the bundled `syntax/` directory relative to the binary
-(`/proc/self/exe`) on Linux and Termux, falling back to the directory in
-`argv[0]` and then the compile-time `NAVI_SYNTAX_DIR` macro. On macOS and
-some BSDs there is no `/proc/self/exe`; keep the binary next to its
-`syntax/` folder or build with `PREFIX` pointing at the headers/libs.
+Navi validates the configured `nanorc` glob before using it. If a
+saved path no longer matches readable syntax files (for example, a Linux
+`/usr/share/nano/*.nanorc` path carried into Termux), it falls back to the
+compiled `NAVI_SYNTAX_DIR`, then `$PREFIX/share/navi/syntax/*.nanorc`,
+then the standard Linux `/usr/share/navi/syntax/*.nanorc` location.
+The check runs as Navi's current user, so unreadable files are not treated
+as available syntax definitions.
 
 ## Syntax highlighting
 
