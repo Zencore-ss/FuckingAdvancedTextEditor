@@ -304,16 +304,16 @@ Default: empty.
 0 or 1. Enable terminal mouse reporting (click to move the cursor, wheel
 to scroll). Default: 1 on desktop terminals, 0 on Termux.
 .TP
-.BI nanorc
-A glob path of syntax definition files. Navi uses the configured path
-only when it matches readable files. If a saved path is stale or unreadable,
-Navi falls back to the compiled
-.B NAVI_SYNTAX_DIR ,
-then
-.B $PREFIX/share/navi/syntax/*.nanorc
-(on Termux), then
-.B /usr/share/navi/syntax/*.nanorc .
-Relative paths are not expanded against HOME.
+.B syntax directory
+The syntax directory is selected by the application build, not by the user
+configuration. Source-tree builds use the bundled
+.I syntax/
+directory. The install target compiles the installed directory into the
+program, normally
+.B $PREFIX/share/navi/syntax
+on Termux or
+.B /usr/local/share/navi/syntax
+for the default desktop prefix.
 .PP
 Unknown keys and malformed values are ignored; the built-in defaults
 apply to anything missing.
