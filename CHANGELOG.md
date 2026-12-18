@@ -1,5 +1,54 @@
 # Changelog
 
+## [0.6.1]
+
+### Fixes
+
+- validate persisted numeric settings (81496664)
+- load syntax from application directory (dfc0f2b3)
+- remove syntax path from user config (ee3ed471)
+- make syntax directory application-owned (50f80493)
+- release glob state when syntax path has no matches (3593db0d)
+- replace settings layout with adaptive wrapped detail panel (9ee6532a)
+- fall back from stale nanorc paths to readable syntax directories (0309ca45)
+- remove undocumented normal-mode menu aliases (a26216a0)
+- show consistent global help and settings shortcuts (b90c40b3)
+- guard help scrolling and remove terminal-dependent shortcut chords (b6d69950)
+- prevent settings text clipping on narrow terminals (6cf18f31)
+- report syntax discovery and reload failures (faefdbd8)
+- keep settings guidance inside dialog borders (28bb2444)
+- redraw terminal dialogs after resize and show menu controls (307bd536)
+- accept bare nanorc syntax names (ef3c2085)
+
+### Documentation
+
+- document application-owned syntax path (3e15377d)
+- remove obsolete nanorc path setting (950683cd)
+- remove obsolete nanorc user setting (a88874ce)
+- document application-owned syntax directory (c75dd53e)
+- align manpage keybindings with current controls (c4a74a73)
+- remove obsolete keybinding references (cf40cc49)
+- record syntax fallback regression coverage (7a6cdcdb)
+- record Termux syntax discovery evidence and settings repair (4dceba2e)
+- document nanorc fallback behavior (f5a7fa62)
+- explain syntax path validation and platform fallback (a413e266)
+- clarify global settings shortcut and help navigation (ce3ff863)
+
+### Maintenance
+
+- Version bump (24d1f53d)
+- exercise bundled syntax discovery and loading (6b5c4a0a)
+- exercise bundled syntax discovery and loading (8c934808)
+- correct config bounds fixture (ab863d9b)
+- cover config bounds and syntax ownership (b87467d7)
+- verify syntax path is not user-configurable (63ddd6fe)
+- run Termux syntax path fallback regression test (55b6c058)
+- cover stale Linux nanorc path fallback on Termux (4280e0de)
+- correct bare awk filename regex fixture (5e748e3d)
+- correct bare awk filename regex fixture (a2ecc813)
+- cover bare nanorc syntax declarations (b00ea27d)
+
+
 ## [0.6.0]
 
 ### Features
