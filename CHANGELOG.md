@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- parse nanorc `header` matchers and detect syntax from the first line of a file
+
 ### Fixed
 
 - discover bundled syntax definitions from the build-configured Navi syntax directory by default
