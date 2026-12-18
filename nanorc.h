@@ -13,8 +13,7 @@ struct Syntax {
     std::string name;
     std::regex file_re;
     bool has_file_re = false;
-    std::regex header_re;
-    bool has_header_re = false;
+    std::vector<std::regex> header_res;
     std::vector<ColorRule> rules;
 };
 
