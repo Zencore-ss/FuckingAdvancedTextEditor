@@ -66,9 +66,9 @@ static void reload_nanorc(const Config& cfg) {
     }
 
     size_t files_loaded = 0;
-    if (cfg.nanorc_path.find('*') != std::string::npos) {
+    if (default_nanorc_path().find('*') != std::string::npos) {
         glob_t g{};
-        const int result = glob(cfg.nanorc_path.c_str(), 0, nullptr, &g);
+        const int result = glob(default_nanorc_path().c_str(), 0, nullptr, &g);
         if (result == 0) {
             files_loaded = g.gl_pathc;
             for (size_t i = 0; i < g.gl_pathc; ++i) {
@@ -78,18 +78,18 @@ static void reload_nanorc(const Config& cfg) {
             }
             globfree(&g);
         } else {
-            g_nanorc_status = "No syntax files matched: " + cfg.nanorc_path;
+            g_nanorc_status = "No syntax files matched: " + default_nanorc_path();
             return;
         }
     } else {
-        auto syntaxes = load_nanorc(cfg.nanorc_path);
+        auto syntaxes = load_nanorc(default_nanorc_path());
         if (!syntaxes.empty()) files_loaded = 1;
         for (auto& syntax : syntaxes)
             g_syntaxes.push_back(std::move(syntax));
     }
 
     if (files_loaded == 0) {
-        g_nanorc_status = "Could not read syntax file: " + cfg.nanorc_path;
+        g_nanorc_status = "Could not read syntax file: " + default_nanorc_path();
     } else if (g_syntaxes.empty()) {
         g_nanorc_status = "Read " + std::to_string(files_loaded) +
             " file(s), but found no syntax definitions.";
@@ -346,7 +346,7 @@ static void config_menu(Config& cfg) {
         "Column limit used by hard wrapping. It does not soft-wrap display.",
         "Select a loaded syntax definition, or Auto for filename detection.",
         "Enable or disable mouse reporting and pointer navigation.",
-        "Reload syntax definitions from the configured nanorc path.",
+        "Reload syntax definitions from the application syntax directory.",
         "Write the current settings to ~/.config/navi/navi.conf.",
         "Close this menu and return to the editor.",
     };
