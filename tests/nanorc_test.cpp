@@ -27,9 +27,10 @@ int main() {
         "color green \"\\<if\\>\"\n"
         "syntax \"shell-test\" \"\\.sh$\"\n"
         "header \"^#!.*\\<sh\\>\"\n"
-        "syntax \"default\"\n"
+        "syntax default\n"
         "color green \"valid-rule\"\n"
-        "color red \"[\"\n";
+        "color red \"[\"\n"
+        "syntax awk \"\\\\.awk$\"\n";
 
     const ssize_t written = write(fd, source.data(), source.size());
     close(fd);
@@ -43,7 +44,7 @@ int main() {
     unlink(path);
 
     bool ok = true;
-    ok &= expect(syntaxes.size() == 3, "all syntax blocks are retained");
+    ok &= expect(syntaxes.size() == 4, "all syntax blocks are retained");
 
     const Syntax* python_header = pick_syntax(
         syntaxes, "extensionless", "#!/usr/bin/env python");
@@ -64,6 +65,10 @@ int main() {
         syntaxes, "script.py", "#!/bin/sh");
     ok &= expect(filename_priority && filename_priority->name == "python-test",
                  "filename matches take priority over header matches");
+
+    const Syntax* awk_filename = pick_syntax(syntaxes, "script.awk", "");
+    ok &= expect(awk_filename && awk_filename->name == "awk",
+                 "bare syntax names retain their filename matcher");
 
     const Syntax* fallback = pick_syntax(syntaxes, "unknown", "plain text");
     ok &= expect(fallback && fallback->name == "default",
