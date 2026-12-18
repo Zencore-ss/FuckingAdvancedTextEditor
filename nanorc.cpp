@@ -5,11 +5,7 @@
 #include <iomanip>
 
 static std::regex compile_ere(const std::string& s) {
-    try {
-        return std::regex(s, std::regex::extended | std::regex::optimize);
-    } catch (...) {
-        return std::regex("$^");   // never matches
-    }
+    return std::regex(s, std::regex::extended | std::regex::optimize);
 }
 
 static std::string unquote(const std::string& s) {
@@ -65,11 +61,25 @@ std::vector<Syntax> load_nanorc(const std::string& path) {
             iss >> std::quoted(s.name);
             std::string frx;
             if (iss >> std::quoted(frx)) {
-                s.file_re = compile_ere(frx);
-                s.has_file_re = true;
+                try {
+                    s.file_re = compile_ere(frx);
+                    s.has_file_re = true;
+                } catch (const std::regex_error&) {
+                    s.has_file_re = false;
+                }
             }
             out.push_back(std::move(s));
             cur = &out.back();
+        } else if (cmd == "header" && cur) {
+            std::string rx;
+            if (iss >> std::quoted(rx)) {
+                try {
+                    cur->header_re = compile_ere(rx);
+                    cur->has_header_re = true;
+                } catch (const std::regex_error&) {
+                    cur->has_header_re = false;
+                }
+            }
         } else if (cmd == "color" && cur) {
             std::string spec;
             if (!(iss >> spec)) continue;
@@ -90,10 +100,14 @@ std::vector<Syntax> load_nanorc(const std::string& path) {
 }
 
 const Syntax* pick_syntax(const std::vector<Syntax>& syns,
-                          const std::string& filename) {
-    for (const auto& s : syns)
+                          const std::string& filename,
+                          const std::string& first_line) {
+    for (const auto& s : syns) {
         if (s.has_file_re && !filename.empty() &&
             std::regex_search(filename, s.file_re)) return &s;
+        if (s.has_header_re && !first_line.empty() &&
+            std::regex_search(first_line, s.header_re)) return &s;
+    }
     for (const auto& s : syns)
         if (s.name == "default") return &s;
     return nullptr;
