@@ -35,8 +35,13 @@ static void parse_color_spec(const std::string& spec, ColorRule& cr) {
         cr.fg = color_from_name(colors[0], br);
         if (br) cr.bold = true;
     }
-    cr.bg = colors.size() >= 2 ? color_from_name(colors[1], *new bool)
-                               : -1;
+    if (colors.size() >= 2) {
+        bool background_bright = false;
+        cr.bg = color_from_name(colors[1], background_bright);
+        if (background_bright) cr.bold = true;
+    } else {
+        cr.bg = -1;
+    }
 }
 
 std::vector<Syntax> load_nanorc(const std::string& path) {
@@ -98,7 +103,7 @@ std::vector<Syntax> load_nanorc(const std::string& path) {
                 // An invalid rule must not prevent other syntax rules from loading.
             }
         }
-        // include / header / magic / linter / formatter ignored for now
+        // include / magic / linter / formatter are not implemented yet.
     }
     return out;
 }
