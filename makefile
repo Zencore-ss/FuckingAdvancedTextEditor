@@ -26,8 +26,15 @@ syntax/:
 	@echo "Copy the .nanorc files from GNU nano into syntax/ before building." >&2
 	@exit 1
 
+test: .nanorc-test
+	./.nanorc-test
+	rm -f .nanorc-test
+
+.nanorc-test: tests/nanorc_test.cpp nanorc.cpp nanorc.h palette.cpp palette.h
+	$(CXX) $(CXXFLAGS) -I. tests/nanorc_test.cpp nanorc.cpp palette.cpp -o $@ $(LDFLAGS) $(LDLIBS)
+
 clean:
-	rm -f navi
+	rm -f navi .nanorc-test
 
 install:
 	$(MAKE) clean
@@ -44,4 +51,4 @@ uninstall:
 	rm -f $(DESTDIR)$(MANDIR)/man1/navi.1
 	rm -rf $(DESTDIR)$(PREFIX)/share/navi
 
-.PHONY: clean install uninstall
+.PHONY: clean test install uninstall
