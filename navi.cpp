@@ -205,7 +205,6 @@ static void show_help() {
         "  ^G              This help (any mode)",
         "  F2              Settings menu",
         "  Esc             Enter NORMAL mode",
-        "  Esc C / Esc H   Settings / help (any mode)",
         "  Tab             Insert spaces (tab width)",
         "",
         "NORMAL mode (after Esc):",
@@ -222,8 +221,6 @@ static void show_help() {
         "  ^R              Redo",
         "  ^S ^X ^F        Save / Exit / Search (work here too)",
         "  n N             Next / previous search match",
-        "  C               Settings menu (also F2)",
-        "  H               Help",
         "",
         "Commands (: prompt):",
         "  :w              Save",
@@ -294,8 +291,11 @@ static void show_help() {
         for (int row = 1; row < wh - 1; ++row) {
             int i = top + row - 1;
             if (i >= static_cast<int>(text.size())) break;
-            const std::string visible = text[i].substr(static_cast<size_t>(left),
-                                                        static_cast<size_t>(ww - 2));
+            const std::string visible =
+                left < static_cast<int>(text[i].size())
+                    ? text[i].substr(static_cast<size_t>(left),
+                                     static_cast<size_t>(ww - 2))
+                    : std::string();
             mvwaddnstr(win, row, 1, visible.c_str(), ww - 2);
         }
         wrefresh(win);
@@ -663,11 +663,6 @@ int main(int argc, char** argv) {
             timeout(25);
             int c2 = getch();
             timeout(-1);
-            if (c2 == 'c' || c2 == 'C') {
-                config_menu(cfg); reload_nanorc(cfg);
-                message = "Settings updated"; continue;
-            }
-            if (c2 == 'h' || c2 == 'H') { show_help(); continue; }
             if (mode == MODE_INSERT) { mode = MODE_NORMAL; message = "-- NORMAL --"; }
             if (c2 != ERR) ungetch(c2);
             continue;
