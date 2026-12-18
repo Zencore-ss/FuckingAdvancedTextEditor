@@ -133,6 +133,37 @@ The maintainer's shorthand for the name and direction:
 - How should Navi expose the strengths of nano and vi without inheriting either editor's
   awkwardness or confusing users?
 
+### Human timestamp: December 18, 2026
+- **Subject:** Termux syntax discovery failure and settings-menu layout replacement
+- **Record type:** Maintainer-provided runtime evidence, source-confirmed diagnosis, and implementation record.
+
+#### Runtime evidence supplied by the maintainer
+- A root-run `smecli2 --ALL nanorc` scan found the bundled Navi syntax definitions under:
+  `$PREFIX/share/navi/syntax/` (Termux path: `/data/data/com.termux/files/usr/share/navi/syntax/`).
+- The scan listed 39 `.nanorc` files in that directory.
+- The root-run Navi settings menu reported: `Loaded 39 syntax definitions from 39 file(s).`
+- The unprivileged Termux Navi session reported: `No syntax files matched: /usr/share/nano/*.nanorc`.
+- The maintainer reports that UID 10505 (the Termux application user) cannot see the syntax files while root can. The supplied output establishes that Navi searched the wrong path in the failing session; direct `access(R_OK)` verification of the Termux path under UID 10505 remains a runtime check.
+
+#### Source-confirmed cause
+- `makefile` compiles `NAVI_SYNTAX_DIR`; the install target sets it to `$(PREFIX)/share/navi/syntax`.
+- `config.cpp::load_config()` previously accepted a saved `nanorc` path without checking whether the glob matched files readable by the running user.
+- Therefore a stale saved Linux path such as `/usr/share/nano/*.nanorc` could override the correct Termux install path. This is the direct source-level explanation for the path shown in the unprivileged failure message.
+- Do not collapse this into a generic “Termux permissions” diagnosis. Verify the effective UID's readability of the actual Termux path separately if the fallback still fails.
+
+#### Changes made on PR #15 branch
+- `config.cpp`: validate configured syntax globs with `glob()` and `access(R_OK)`; when the saved path has no readable matches, fall back through the compiled syntax directory, `$PREFIX/share/navi/syntax`, and the standard Linux Navi syntax directory.
+- `navi.cpp`: replace the settings-menu layout rather than shortening its descriptions. Restore the full descriptions, wrap description and feedback text to the actual interior width, calculate list viewport height from the wrapped detail area, and rebuild the layout after terminal resize.
+- `README.md` and `navi.1`: document readable-path validation and fallback order.
+- Runtime verification on Termux and desktop Linux is still required. Do not claim the UID permission question is fully resolved until tested as UID 10505.
+
+#### Maintainer direction
+- Navi's primary supported environments include Termux and desktop Linux/terminal emulators. Treat Termux as a first-class target, not a special afterthought.
+- Syntax discovery must work under Navi's actual runtime user and must not assume root visibility proves application-user access.
+- Fix the actual path-resolution defect before proceeding with keybinding configuration work.
+- The settings menu must be repaired at the layout/system level. Do not shorten copy to hide clipping; preserve full descriptions and correctly handle wrapping and resize.
+- PR #15 remains open and targets `development`. Continue work on that PR branch; do not merge it or target `main`.
+
 ### Model sign-off
 
 - **Model:** GPT-6
