@@ -312,18 +312,18 @@ static void config_menu(Config& cfg) {
         "Close",
     };
     const char* descriptions[] = {
-        "Number of columns inserted by a Tab when spaces are selected.",
-        "Show or hide the line-number gutter beside the document.",
-        "Copy leading whitespace when creating a new line.",
-        "Enable or disable syntax matching and color highlighting.",
-        "Choose spaces or a literal tab character for the Tab key.",
-        "Split document lines at the configured text width while editing.",
-        "Column limit used by hard wrapping. It does not soft-wrap display.",
-        "Select a loaded syntax definition, or Auto for filename detection.",
-        "Enable or disable mouse reporting and pointer navigation.",
-        "Reload syntax definitions from the configured nanorc path.",
-        "Write the current settings to ~/.config/navi/navi.conf.",
-        "Close this menu and return to the editor.",
+        "Spaces inserted by the Tab key.",
+        "Show or hide line numbers.",
+        "Copy leading whitespace on new lines.",
+        "Enable or disable syntax colors.",
+        "Insert spaces or a tab character.",
+        "Split long lines while editing.",
+        "Column limit used by hard wrap.",
+        "Choose syntax, or use automatic detection.",
+        "Enable or disable mouse input.",
+        "Reload syntax files from the configured path.",
+        "Save settings to the navi config file.",
+        "Return to the editor.",
     };
     const int N = 12;
     int sel = 0;
@@ -407,18 +407,18 @@ static void config_menu(Config& cfg) {
             size_t split = detail_line.rfind(' ', static_cast<size_t>(detail_width));
             if (split == std::string::npos || split == 0)
                 split = static_cast<size_t>(detail_width);
-            mvwaddnstr(win, mh - 3, 1, detail_line.substr(0, split).c_str(), detail_width);
+            mvwaddnstr(win, mh - 4, 1, detail_line.substr(0, split).c_str(), detail_width);
             size_t next = detail_line.find_first_not_of(' ', split);
             if (next != std::string::npos)
-                mvwaddnstr(win, mh - 2, 1, detail_line.substr(next).c_str(), detail_width);
+                mvwaddnstr(win, mh - 3, 1, detail_line.substr(next).c_str(), detail_width);
         } else {
-            mvwaddnstr(win, mh - 2, 1, detail_line.c_str(), detail_width);
+            mvwaddnstr(win, mh - 3, 1, detail_line.c_str(), detail_width);
         }
         wattroff(win, COLOR_PAIR(detail_pair));
-        const std::string keys = "Up/Down select  Left/Right adjust  Enter act  Esc close";
+        const std::string keys = "Up/Down move  Left/Right change  Enter apply  Esc close";
         int hint_pair = get_pair(NAVI_PEACH, NAVI_SURFACE);
         wattron(win, COLOR_PAIR(hint_pair));
-        mvwaddnstr(win, mh - 1, 1, keys.c_str(), detail_width);
+        mvwaddnstr(win, mh - 2, 1, keys.c_str(), detail_width);
         wattroff(win, COLOR_PAIR(hint_pair));
         wrefresh(win);
 
