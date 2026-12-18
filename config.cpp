@@ -24,7 +24,10 @@ static bool has_readable_nanorc(const std::string& path) {
 
     glob_t matches{};
     const int result = glob(path.c_str(), 0, nullptr, &matches);
-    if (result != 0) return false;
+    if (result != 0) {
+        globfree(&matches);
+        return false;
+    }
 
     bool readable = false;
     for (size_t i = 0; i < matches.gl_pathc; ++i) {
