@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- make help and settings dialogs adapt to terminal resizing and narrow terminal dimensions
+- add horizontal scrolling to help content so long key descriptions remain accessible
+
+
 ### Fixed
 
 - discover bundled syntax definitions from the build-configured Navi syntax directory by default
