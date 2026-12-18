@@ -218,28 +218,46 @@ static void show_help() {
         "  :n  :prev       Same via the : prompt",
         "  ^X  :q          Close current buffer (quit on the last)",
         "",
-        "q or Esc closes help. j/k scroll. ^C cancels.",
+        "q or Esc closes help. j/k scroll vertically.",
+        "Left/right (or h/l) scroll horizontally. Ctrl-C cancels.",
     };
 
-    int H, W; getmaxyx(stdscr, H, W);
-    int wh = H - 4;
-    int ww = W < 46 ? W : 46;
-    if (wh < 6 || ww < 16) return;
-    int wy = (H - wh) / 2, wx = (W - ww) / 2;
-    if (wx < 0) wx = 0;
-
-    WINDOW* win = newwin(wh, ww, wy, wx);
-    if (!win) return;
-    keypad(win, TRUE);
+    size_t longest = 0;
+    for (const auto& line : text)
+        longest = std::max(longest, line.size());
 
     int top = 0;
-    int maxtop = (int)text.size() - (wh - 2);
-    if (maxtop < 0) maxtop = 0;
-
+    int left = 0;
     bool running = true;
     while (running) {
-        int pair = get_pair(NAVI_TEXT, NAVI_SURFACE);
-        wbkgd(win, COLOR_PAIR(pair));
+        int H, W;
+        getmaxyx(stdscr, H, W);
+        int wh = H - 2;
+        int ww = W - 2;
+        if (wh > 24) wh = 24;
+        if (ww > 76) ww = 76;
+
+        if (wh < 6 || ww < 16) {
+            erase();
+            mvaddnstr(0, 0, "Terminal too small for help. Resize or press q to close.", W);
+            refresh();
+            int ch = getch();
+            if (ch == 'q' || ch == 27 || ch == 3) running = false;
+            continue;
+        }
+
+        int visible_rows = wh - 2;
+        int max_top = std::max(0, static_cast<int>(text.size()) - visible_rows);
+        int max_left = std::max(0, static_cast<int>(longest) - (ww - 2));
+        top = std::min(top, max_top);
+        left = std::min(left, max_left);
+
+        int wy = (H - wh) / 2;
+        int wx = (W - ww) / 2;
+        WINDOW* win = newwin(wh, ww, wy, wx);
+        if (!win) return;
+        keypad(win, TRUE);
+        wbkgd(win, COLOR_PAIR(get_pair(NAVI_TEXT, NAVI_SURFACE)));
         werase(win);
         box(win, 0, 0);
 
@@ -250,19 +268,28 @@ static void show_help() {
 
         for (int row = 1; row < wh - 1; ++row) {
             int i = top + row - 1;
-            if (i >= (int)text.size()) break;
-            mvwaddnstr(win, row, 1, text[i].c_str(), ww - 2);
+            if (i >= static_cast<int>(text.size())) break;
+            const std::string visible = text[i].substr(static_cast<size_t>(left),
+                                                        static_cast<size_t>(ww - 2));
+            mvwaddnstr(win, row, 1, visible.c_str(), ww - 2);
         }
         wrefresh(win);
 
         int ch = wgetch(win);
+        delwin(win);
         if (ch == 27 || ch == 'q' || ch == 3) running = false;
-        else if (ch == KEY_UP || ch == 'k') { if (top > 0) top--; }
-        else if (ch == KEY_DOWN || ch == 'j') { if (top < maxtop) top++; }
-        else if (ch == KEY_PPAGE) { top -= wh - 3; if (top < 0) top = 0; }
-        else if (ch == KEY_NPAGE) { top += wh - 3; if (top > maxtop) top = maxtop; }
+        else if (ch == KEY_UP || ch == 'k') { if (top > 0) --top; }
+        else if (ch == KEY_DOWN || ch == 'j') { if (top < max_top) ++top; }
+        else if (ch == KEY_PPAGE) top = std::max(0, top - visible_rows);
+        else if (ch == KEY_NPAGE) top = std::min(max_top, top + visible_rows);
+        else if (ch == KEY_LEFT || ch == 'h') { if (left > 0) --left; }
+        else if (ch == KEY_RIGHT || ch == 'l') { if (left < max_left) ++left; }
+        else if (ch == KEY_HOME) left = 0;
+        else if (ch == KEY_END) left = max_left;
+        else if (ch == KEY_RESIZE) clearok(stdscr, TRUE);
     }
-    delwin(win);
+    touchwin(stdscr);
+    refresh();
 }
 
 static void config_menu(Config& cfg) {
@@ -530,7 +557,8 @@ int main(int argc, char** argv) {
                 for (const auto& s : g_syntaxes)
                     if (s.name == cfg.syntax_name) { active = &s; break; }
             if (!active)
-                active = pick_syntax(g_syntaxes, buf.filename);
+                active = pick_syntax(g_syntaxes, buf.filename,
+                                          buf.lines.empty() ? "" : buf.lines.front());
         }
 
         render_draw(buf, cfg, active, mode, prompt, message,
