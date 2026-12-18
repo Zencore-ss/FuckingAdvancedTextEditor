@@ -82,7 +82,6 @@ Insert mode:
     ^U   Paste         ^F   Find          F2   Config
     ^G   Help (any mode)
     Esc  Enter Normal
-    Esc+C / Esc+H  Config / Help (any mode)
 
 Normal mode:
     i    Insert        a    Append        A    Append at EOL
@@ -93,7 +92,6 @@ Normal mode:
     u    Undo          ^R   Redo
     ^S   Save          ^X   Exit          ^F   Find
     n    Next match    N    Previous match
-    C    Config menu   H    Help (also F2)
     :w   Save          :q   Quit          :wq  Save + quit
     :e <file>  Open file (:e! discards changes)
     :syntax on|off   Toggle highlighting
@@ -117,13 +115,12 @@ when you save settings from the F2 menu). Options:
     text_width    integer, 8-512, default 80
     syntax        syntax name to force, empty = auto-detect from file name
     mouse         0 or 1, default 1 (0 on Termux)
-    nanorc        glob path of syntax files, default <syntax dir>/*.nanorc
 
-navi finds the bundled `syntax/` directory relative to the binary
-(`/proc/self/exe`) on Linux and Termux, falling back to the directory in
-`argv[0]` and then the compile-time `NAVI_SYNTAX_DIR` macro. On macOS and
-some BSDs there is no `/proc/self/exe`; keep the binary next to its
-`syntax/` folder or build with `PREFIX` pointing at the headers/libs.
+The syntax directory is application-owned and is not stored in the user
+configuration. Source-tree builds use the bundled `syntax/` directory.
+The install target compiles the installed directory into the program,
+using `$PREFIX/share/navi/syntax` on Termux and the selected install
+prefix on desktop Linux.
 
 ## Syntax highlighting
 

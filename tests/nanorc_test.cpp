@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
+#include <glob.h>
 #include <string>
 #include <unistd.h>
 
@@ -27,9 +28,10 @@ int main() {
         "color green \"\\<if\\>\"\n"
         "syntax \"shell-test\" \"\\.sh$\"\n"
         "header \"^#!.*\\<sh\\>\"\n"
-        "syntax \"default\"\n"
+        "syntax default\n"
         "color green \"valid-rule\"\n"
-        "color red \"[\"\n";
+        "color red \"[\"\n"
+        "syntax awk \"\\.awk$\"\n";
 
     const ssize_t written = write(fd, source.data(), source.size());
     close(fd);
@@ -43,7 +45,7 @@ int main() {
     unlink(path);
 
     bool ok = true;
-    ok &= expect(syntaxes.size() == 3, "all syntax blocks are retained");
+    ok &= expect(syntaxes.size() == 4, "all syntax blocks are retained");
 
     const Syntax* python_header = pick_syntax(
         syntaxes, "extensionless", "#!/usr/bin/env python");
@@ -65,6 +67,10 @@ int main() {
     ok &= expect(filename_priority && filename_priority->name == "python-test",
                  "filename matches take priority over header matches");
 
+    const Syntax* awk_filename = pick_syntax(syntaxes, "script.awk", "");
+    ok &= expect(awk_filename && awk_filename->name == "awk",
+                 "bare syntax names retain their filename matcher");
+
     const Syntax* fallback = pick_syntax(syntaxes, "unknown", "plain text");
     ok &= expect(fallback && fallback->name == "default",
                  "default syntax remains the final fallback");
@@ -74,6 +80,25 @@ int main() {
         [](const Syntax& syntax) { return syntax.name == "default"; });
     ok &= expect(default_it != syntaxes.end() && default_it->rules.size() == 1,
                  "an invalid color regex does not discard valid color rules");
+
+    glob_t bundled{};
+    const int glob_result = glob("syntax/*.nanorc", 0, nullptr, &bundled);
+    ok &= expect(glob_result == 0 && bundled.gl_pathc >= 20,
+                 "bundled syntax files are discoverable");
+    std::vector<Syntax> bundled_syntaxes;
+    if (glob_result == 0) {
+        for (size_t i = 0; i < bundled.gl_pathc; ++i) {
+            auto loaded = load_nanorc(bundled.gl_pathv[i]);
+            for (auto& syntax : loaded)
+                bundled_syntaxes.push_back(std::move(syntax));
+        }
+    }
+    globfree(&bundled);
+    ok &= expect(!bundled_syntaxes.empty(),
+                 "bundled syntax files produce syntax definitions");
+    const Syntax* bundled_shell = pick_syntax(bundled_syntaxes, "script.sh");
+    ok &= expect(bundled_shell && bundled_shell->name == "sh",
+                 "bundled shell syntax matches a .sh filename");
 
     if (ok) std::cout << "nanorc parser tests passed\n";
     return ok ? 0 : 1;
