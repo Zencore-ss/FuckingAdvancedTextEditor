@@ -1,9 +1,14 @@
 name: build
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [ "main", "development" ]
+  pull_request:
+    branches: [ "main", "development" ]
 
 jobs:
   build:
+    name: build and install smoke test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
