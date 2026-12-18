@@ -1,5 +1,6 @@
 #include "nanorc.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
@@ -20,12 +21,12 @@ int main() {
     }
 
     const std::string source =
-        "syntax \"python-test\" \"\\\\.py$\"\n"
-        "header \"^#!.*\\\\<python\\\\>\"\n"
+        "syntax \"python-test\" \"\\.py$\"\n"
+        "header \"^#!.*\\<python\\>\"\n"
         "header \"^#.*python-mode\"\n"
-        "color green \"\\\\<if\\\\>\"\n"
-        "syntax \"shell-test\" \"\\\\.sh$\"\n"
-        "header \"^#!.*\\\\<sh\\\\>\"\n"
+        "color green \"\\<if\\>\"\n"
+        "syntax \"shell-test\" \"\\.sh$\"\n"
+        "header \"^#!.*\\<sh\\>\"\n"
         "syntax \"default\"\n"
         "color green \"valid-rule\"\n"
         "color red \"[\"\n";
