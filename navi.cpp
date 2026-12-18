@@ -361,7 +361,7 @@ static void config_menu(Config& cfg) {
         getmaxyx(stdscr, H, W);
         int mw = std::min(58, W - 2);
         int mh = std::min(N + 6, H - 2);
-        if (mw < 20 || mh < 9) {
+        if (mw < 46 || mh < 9) {
             erase();
             mvaddnstr(0, 0, "Terminal too small for settings. Resize or press q to close.", W);
             refresh();
@@ -440,7 +440,7 @@ static void config_menu(Config& cfg) {
             mvwaddnstr(win, mh - 3, 1, detail_line.c_str(), detail_width);
         }
         wattroff(win, COLOR_PAIR(detail_pair));
-        const std::string keys = "Up/Down move  Left/Right change  Enter apply  Esc close";
+        const std::string keys = "Arrows move/change  Enter apply  Esc close";
         int hint_pair = get_pair(NAVI_PEACH, NAVI_SURFACE);
         wattron(win, COLOR_PAIR(hint_pair));
         mvwaddnstr(win, mh - 2, 1, keys.c_str(), detail_width);
