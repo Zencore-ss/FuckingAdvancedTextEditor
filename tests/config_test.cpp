@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 #include <string>
 
 int main() {
@@ -24,26 +25,42 @@ int main() {
     std::filesystem::create_directories(syntax_dir);
 
     {
-        std::ofstream syntax(syntax_dir / "sh.nanorc");
-        syntax << "syntax sh \"\\\\.sh$\"\n";
-    }
-    {
         std::ofstream config(home / ".config" / "navi" / "navi.conf");
         config << "nanorc /usr/share/nano/*.nanorc\n";
+        config << "tab_width 8\n";
+        config << "line_numbers 0\n";
+        config << "syntax_on 1\n";
     }
 
     setenv("HOME", home.c_str(), 1);
     setenv("PREFIX", prefix.c_str(), 1);
 
-    const Config cfg = load_config();
+    Config cfg = load_config();
     const std::string expected =
         (syntax_dir / "*.nanorc").string();
 
-    const bool ok = cfg.nanorc_path == expected;
+    bool ok = true;
+    ok &= cfg.tab_width == 8;
+    ok &= !cfg.line_numbers;
+    ok &= cfg.syntax_on;
+    ok &= default_nanorc_path() == expected;
+
+    cfg.syntax_name = "shell";
+    ok &= save_config(cfg);
+
+    std::ifstream saved(home / ".config" / "navi" / "navi.conf");
+    std::ostringstream contents;
+    contents << saved.rdbuf();
+    const std::string saved_text = contents.str();
+    ok &= saved_text.find("nanorc") == std::string::npos;
+    ok &= saved_text.find("tab_width 8") != std::string::npos;
+    ok &= saved_text.find("syntax shell") != std::string::npos;
+
     if (!ok) {
-        std::cerr << "stale Linux nanorc path was not replaced\n"
-                  << "expected: " << expected << "\n"
-                  << "actual:   " << cfg.nanorc_path << "\n";
+        std::cerr << "config load/save or application syntax path test failed\n"
+                  << "expected syntax path: " << expected << "\n"
+                  << "actual syntax path:   " << default_nanorc_path() << "\n"
+                  << "saved config:\n" << saved_text;
     }
 
     std::filesystem::remove_all(root);
