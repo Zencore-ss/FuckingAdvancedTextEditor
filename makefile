@@ -1,20 +1,29 @@
-CXX ?= c++
+CXX      ?= c++
 CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra
-LDLIBS ?= -lncursesw
-PREFIX ?= /usr/local
-BINDIR ?= $(PREFIX)/bin
-MANDIR ?= $(PREFIX)/share/man
+LDLIBS   ?= -lncursesw
+
+PREFIX     ?= /usr/local
+BINDIR     ?= $(PREFIX)/bin
+MANDIR     ?= $(PREFIX)/share/man
+DATADIR    ?= $(PREFIX)/share
 FATE_SYNTAX_DIR ?= $(CURDIR)/nano/syntax
-FATE_CPPFLAGS := -I$(PREFIX)/include -DFATE_SYNTAX_DIR='"$(FATE_SYNTAX_DIR)"'
+
+ifdef PREFIX
+CXXFLAGS += -I$(PREFIX)/include
+LDFLAGS  += -L$(PREFIX)/lib
+endif
+
+FATE_CPPFLAGS := -DFATE_SYNTAX_DIR='"$(FATE_SYNTAX_DIR)"'
+
 SRCS := src/fate.cpp src/palette.cpp src/nanorc.cpp src/buffer.cpp src/config.cpp src/render.cpp
 HDRS := src/palette.h src/nanorc.h src/buffer.h src/config.h src/render.h
 
 fate: $(SRCS) $(HDRS) nano/syntax/
-	$(CXX) $(CPPFLAGS) $(FATE_CPPFLAGS) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS) -L$(PREFIX)/lib $(LDLIBS)
+	$(CXX) $(CPPFLAGS) $(FATE_CPPFLAGS) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS) $(LDLIBS)
 
 nano/syntax/:
 	@echo "ERROR: nano/syntax/ directory is missing." >&2
-	@echo "The bundled GNU nano .nanorc files are required." >&2
+	@echo "Copy the .nanorc files from GNU nano into nano/syntax/ before building." >&2
 	@exit 1
 
 test: .nanorc-test .config-test
