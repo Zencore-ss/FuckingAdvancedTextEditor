@@ -19,12 +19,12 @@ jobs:
       - name: Build
         run: make
       - name: Check man page renders
-        run: groff -man -Tutf8 -ww navi.1 > /dev/null
+        run: groff -man -Tutf8 -ww fate.1 > /dev/null
       - name: Install to staging
-        run: make install DESTDIR=/tmp/navi-pkg PREFIX=/usr/local
+        run: make install DESTDIR=/tmp/fate-pkg PREFIX=/usr/local
       - name: Check installed files
         run: |
-          test -x /tmp/navi-pkg/usr/local/bin/navi
-          test -f /tmp/navi-pkg/usr/local/share/man/man1/navi.1
-          test -f /tmp/navi-pkg/usr/local/share/navi/syntax/c.nanorc
-          test -f /tmp/navi-pkg/usr/local/share/navi/syntax/default.nanorc
+          test -x /tmp/fate-pkg/usr/local/bin/fate
+          test -f /tmp/fate-pkg/usr/local/share/man/man1/fate.1
+          test -f /tmp/fate-pkg/usr/local/share/fate/nano/syntax/c.nanorc
+          test -f /tmp/fate-pkg/usr/local/share/fate/nano/syntax/default.nanorc

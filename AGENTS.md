@@ -1,4 +1,4 @@
-# AGENTS.md — navi
+# AGENTS.md — FATE
 
 This file defines the operating rules for any AI agent, coding assistant, automation, or human contributor working in this repository.
 
@@ -12,14 +12,14 @@ Do not treat a narrow request as permission to redesign unrelated systems.
 
 ## 2. Project Identity
 
-**navi** is a terminal text editor: a deliberate hybrid of nano and vi, written in C++17 on top of ncurses/ncursesw, with bundled syntax highlighting and a cohesive Catppuccin Mocha-inspired color palette.
+**FATE (Fucking Advanced Text Editor)** is a terminal text editor: a deliberate hybrid of nano and vi, written in C++17 on top of ncurses/ncursesw, with bundled syntax highlighting and a cohesive Catppuccin Mocha-inspired color palette.
 
 - **nano's half:** modeless insert-by-default, visible shortcut footer, Ctrl-S save, Ctrl-X exit, Ctrl-K / Ctrl-U line cut/paste, nanorc-compatible syntax highlighting.
 - **vi's half:** Esc drops into Normal mode with hjkl motions, w/b word movement, gg/G file jumps, dd/yy/p line operations, x delete, :wq.
 - **Targets:** Termux, konsole, xterm, and desktop Linux. Works out of the box after `make` — no external config files, no nano installrequired.
-- **Provenance:** the `syntax/` directory contains `.nanorc` files copied verbatim from GNU nano (GPL-3.0). The whole repository is GPL-3.0 as a consequence.
+- **Provenance:** the `nano/nano/syntax/` directory contains `.nanorc` files copied verbatim from GNU nano (GPL-3.0). The whole repository is GPL-3.0 as a consequence.
 
-Project-specific goals and architecture are documented in the repository itself; `navi-prompt.txt` is the original design and handoff specification. Where `navi-prompt.txt` and the actual code disagree, the code is the source of truth for what the editor currently does, and the task decides which one to update.
+Project-specific goals and architecture are documented in the repository itself; `docs/fate-design-notes.txt` is the original design and handoff specification. Where `docs/fate-design-notes.txt` and the actual code disagree, the code is the source of truth for what the editor currently does, and the task decides which one to update.
 
 ## 3. Scope Control
 
@@ -51,11 +51,11 @@ If a rewrite seems necessary, document what is broken, why a minimal patch is in
 
 Do not delete, rename, relocate, or archive files merely because they are ugly, unfamiliar, or inconsistent with personal preference. If removal or archival is genuinely necessary, explain why and obtain maintainer approval unless explicitly authorized.
 
-The `.nanorc` files under `syntax/` (including `syntax/extra/`) are copied verbatim from GNU nano and licensed under the GNU GPL v3. They are third-party provenance material, not navi-authored code:
+The `.nanorc` files under `nano/nano/syntax/` (including `syntax/extra/`) are copied verbatim from GNU nano and licensed under the GNU GPL v3. They are third-party provenance material, not fate-authored code:
 
 - Do not edit, reformat, prune, or "clean up" them. If a syntax definition must change, that is a maintainer decision.
 - Do not remove the GPL-3.0 license obligations that come with them. `LICENSE` must stay GPL-3.0 as long as these files are bundled.
-- If `syntax/` files are ever refreshed from upstream nano, that refresh must be its own focused change, clearly described as such in the commit message.
+- If `nano/nano/syntax/` files are ever refreshed from upstream nano, that refresh must be its own focused change, clearly described as such in the commit message.
 
 ## 6. Versioning: SemVer Forge Ownership (cli cmd [svf next])
 
@@ -80,7 +80,7 @@ The`CHANGELOG.md` is currently included in the scope of the semver forge version
 
 If a change affects behavior, usage, configuration, architecture, build steps, dependencies, or developer workflow, update the relevant documentation in the same change set. Known documentation surfaces for this project:
 
-- `navi-prompt.txt` — design and handoff specification.
+- `docs/fate-design-notes.txt` — design and handoff specification.
 - `README.md` — when it exists, it must match actual keybindings, build steps, and features.
 - The in-editor footer/help line in `render.cpp` — must list only shortcuts that actually work.
 
@@ -90,7 +90,7 @@ Do not claim documentation is current without checking it against the implementa
 
 Every exposed command, keybinding, config option, or user-facing control must have honest operational behavior. It must be implemented, explicitly disabled, intentionally hidden, or clearly documented as unsupported. Active dead placeholders are prohibited. Validate inputs and report errors clearly.
 
-Known honest-limitation examples already accepted and documented in `navi-prompt.txt`: no undo/redo, byte-based cursor movement, first-match-only search, no mouse support, config toggle for auto-indent that is not yet implemented. Keep limitations documented rather than pretending they do not exist.
+Known honest-limitation examples already accepted and documented in `docs/fate-design-notes.txt`: no undo/redo, byte-based cursor movement, first-match-only search, no mouse support, config toggle for auto-indent that is not yet implemented. Keep limitations documented rather than pretending they do not exist.
 
 ## Write Authorization
 
@@ -106,17 +106,17 @@ make clean && make
 
 The build must compile cleanly with `-Wall -Wextra` (already set in the `makefile`); new warnings introduced by a change are defects to fix, not noise to ignore.
 
-navi is an interactive ncurses application, so automated smoke testing is limited. Where practical:
+fate is an interactive ncurses application, so automated smoke testing is limited. Where practical:
 
 - Verify the binary launches and renders with a real file argument in a terminal (or a pty); `TERM` must be set to something adequate (e.g. `xterm-256color`).
 - Verify behavior on the stated targets when available: Termux, konsole, xterm, desktop Linux. State explicitly which targets were actually tested and which were not.
-- When touching the nanorc parser, load the bundled `syntax/` files and confirm highlighting rules compile without errors.
+- When touching the nanorc parser, load the bundled `nano/nano/syntax/` files and confirm highlighting rules compile without errors.
 
 Do not run mutating commands unless authorized. If a check cannot run, state that clearly. Never claim builds or tests passed unless actually run.
 
 ## 11. Lint and Style Rules
 
-Follow the existing C++17 style in the repository: the module layout (`navi.cpp`, `palette`, `nanorc`, `buffer`, `config`, `render`), the header/implementation pairing, and the naming and formatting already present. Preserve behavior while fixing lint or warning issues. Avoid unrelated formatting churn.
+Follow the existing C++17 style in the repository: the module layout (`fate.cpp`, `palette`, `nanorc`, `buffer`, `config`, `render`), the header/implementation pairing, and the naming and formatting already present. Preserve behavior while fixing lint or warning issues. Avoid unrelated formatting churn.
 
 ## 12. Dependency Rules
 
@@ -124,7 +124,7 @@ The only external dependency is ncursesw. Do not add dependencies casually. Veri
 
 ## 13. File and Naming Rules
 
-Do not rename or move files unless necessary or explicitly requested. When authorized, update every affected reference: the `makefile` `SRCS`/`HDRS` lists, `#include` directives, the syntax discovery path in `navi.cpp`, and documentation.
+Do not rename or move files unless necessary or explicitly requested. When authorized, update every affected reference: the `makefile` `SRCS`/`HDRS` lists, `#include` directives, the syntax discovery path in `fate.cpp`, and documentation.
 
 Note that the makefile is lowercase (`makefile`, not `Makefile`); keep it that way unless the maintainer decides otherwise.
 
@@ -199,3 +199,22 @@ After editing: inspect the diff, check unintended changes, run relevant validati
 ## 24. Maintainer Preference
 
 The maintainer values directness, minimal responsible changes, working software, preserved history, honest provenance for third-party code, clear versioning boundaries, and documentation that matches reality. Treat the project like it matters — it is a public showcase piece.
+
+
+## 22. Repository Layout and Third-Party Nano Material
+
+FATE's application-owned C++ implementation lives in `src/`. Keep application source and headers there. Tests remain in `tests/`.
+
+The bundled GNU nano material lives under `nano/`, with syntax definitions in `nano/syntax/` and the corresponding license copy at `nano/LICENSE`. Preserve third-party files and their provenance exactly. Do not edit, reformat, prune, or regenerate them. Project-owned references may be updated when paths change.
+
+## 23. Living Agent Notebook
+
+`AGENT-NOTEBOOK.md` is the project's living engineering notebook. It may record ideas, discussions, decisions, implementation details, goals, future tasks, uncertainties, and useful observations. Read it before substantial work and add entries when useful. Never rewrite, erase, or silently alter historical entries to make them match current names or decisions. New information is appended; corrections are recorded as new entries with context.
+
+## 24. Branch and Pull Request Workflow
+
+Keep `main` stable. Create feature or fix branches from `development`, and open pull requests targeting `development`. Do not merge pull requests or push task work directly to `main`. The repository owner performs the release merge from stabilized `development` into `main`.
+
+## 25. FATE Identity
+
+The current product identity is **FATE**, expanded as **Fucking Advanced Text Editor**. The executable and installed command are `fate`; application configuration is stored under `~/.config/fate/fate.conf`; installed application data is under `share/fate/`. Historical notebook entries may retain the former Navi name where it accurately describes past events.
