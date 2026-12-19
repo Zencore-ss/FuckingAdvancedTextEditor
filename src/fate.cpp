@@ -102,7 +102,7 @@ static void reload_nanorc(const Config& cfg) {
 static bool prompt_line(const std::string& label, std::string& out) {
     int H, W; getmaxyx(stdscr, H, W);
     int y = H - 2;
-    int p = get_pair(NAVI_PEACH, NAVI_BASE);
+    int p = get_pair(FATE_PEACH, FATE_BASE);
     out.clear();
     while (true) {
         attron(COLOR_PAIR(p));
@@ -235,7 +235,7 @@ static void show_help() {
         "  :config         Settings menu",
         "  :help           This help",
         "",
-        "Buffers (navi file1 file2 ...):",
+        "Buffers (fate file1 file2 ...):",
         "  F3 / F4         Next / previous buffer",
         "  :n  :prev       Same via the : prompt",
         "  ^X  :q          Close current buffer (quit on the last)",
@@ -279,13 +279,13 @@ static void show_help() {
         WINDOW* win = newwin(wh, ww, wy, wx);
         if (!win) return;
         keypad(win, TRUE);
-        wbkgd(win, COLOR_PAIR(get_pair(NAVI_TEXT, NAVI_SURFACE)));
+        wbkgd(win, COLOR_PAIR(get_pair(FATE_TEXT, FATE_SURFACE)));
         werase(win);
         box(win, 0, 0);
 
-        int title_pair = get_pair(NAVI_MAUVE, NAVI_SURFACE);
+        int title_pair = get_pair(FATE_MAUVE, FATE_SURFACE);
         wattron(win, COLOR_PAIR(title_pair) | A_BOLD);
-        mvwaddstr(win, 0, 2, " navi help ");
+        mvwaddstr(win, 0, 2, " fate help ");
         wattroff(win, COLOR_PAIR(title_pair) | A_BOLD);
 
         for (int row = 1; row < wh - 1; ++row) {
@@ -345,9 +345,9 @@ static void config_menu(Config& cfg) {
         "Split document lines at the configured text width while editing.",
         "Column limit used by hard wrapping. It does not soft-wrap display.",
         "Select a loaded syntax definition, or Auto for filename detection.",
-        "Enable or disable mouse reporting and pointer navigation.",
+        "Enable or disable mouse reporting and pointer fategation.",
         "Reload syntax definitions from the application syntax directory.",
-        "Write the current settings to ~/.config/navi/navi.conf.",
+        "Write the current settings to ~/.config/fate/fate.conf.",
         "Close this menu and return to the editor.",
     };
     const int N = 12;
@@ -420,13 +420,13 @@ static void config_menu(Config& cfg) {
         WINDOW* win = newwin(mh, mw, my, mx);
         if (!win) return;
         keypad(win, TRUE);
-        wbkgd(win, COLOR_PAIR(get_pair(NAVI_TEXT, NAVI_SURFACE)));
+        wbkgd(win, COLOR_PAIR(get_pair(FATE_TEXT, FATE_SURFACE)));
         werase(win);
         box(win, 0, 0);
 
-        const int title_pair = get_pair(NAVI_MAUVE, NAVI_SURFACE);
+        const int title_pair = get_pair(FATE_MAUVE, FATE_SURFACE);
         wattron(win, COLOR_PAIR(title_pair) | A_BOLD);
-        mvwaddstr(win, 0, 2, " navi settings ");
+        mvwaddstr(win, 0, 2, " fate settings ");
         wattroff(win, COLOR_PAIR(title_pair) | A_BOLD);
 
         for (int row = 0; row < visible_rows; ++row) {
@@ -434,8 +434,8 @@ static void config_menu(Config& cfg) {
             if (i >= N) break;
             const int y = row + 1;
             const int pair = (i == sel)
-                ? get_pair(NAVI_BASE, NAVI_LAVENDER)
-                : get_pair(NAVI_TEXT, NAVI_SURFACE);
+                ? get_pair(FATE_BASE, FATE_LAVENDER)
+                : get_pair(FATE_TEXT, FATE_SURFACE);
             wattron(win, COLOR_PAIR(pair));
             std::string label = (i == sel) ? "▶ " : "  ";
             label += items[i];
@@ -454,7 +454,7 @@ static void config_menu(Config& cfg) {
                               : "[" + cfg.syntax_name + "]";
             if (i == 8) val = cfg.mouse ? "[on]" : "[off]";
             if (!val.empty() && static_cast<int>(val.size()) < mw - 3) {
-                const int vp = get_pair(NAVI_TEAL, NAVI_SURFACE);
+                const int vp = get_pair(FATE_TEAL, FATE_SURFACE);
                 wattron(win, COLOR_PAIR(vp) | A_BOLD);
                 mvwaddnstr(win, y, mw - 2 - static_cast<int>(val.size()),
                            val.c_str(), static_cast<int>(val.size()));
@@ -465,7 +465,7 @@ static void config_menu(Config& cfg) {
         const int divider_y = visible_rows + 1;
         mvwhline(win, divider_y, 1, ACS_HLINE, mw - 2);
 
-        const int detail_pair = get_pair(NAVI_SUBTEXT, NAVI_SURFACE);
+        const int detail_pair = get_pair(FATE_SUBTEXT, FATE_SURFACE);
         wattron(win, COLOR_PAIR(detail_pair));
         for (int row = 0; row < detail_rows; ++row)
             mvwaddnstr(win, visible_rows + 2 + row, 1,
@@ -473,7 +473,7 @@ static void config_menu(Config& cfg) {
         wattroff(win, COLOR_PAIR(detail_pair));
 
         const std::string keys = "Arrows move/change  Enter apply  Esc close";
-        const int hint_pair = get_pair(NAVI_PEACH, NAVI_SURFACE);
+        const int hint_pair = get_pair(FATE_PEACH, FATE_SURFACE);
         wattron(win, COLOR_PAIR(hint_pair));
         mvwaddnstr(win, mh - 2, 1, keys.c_str(), detail_width);
         wattroff(win, COLOR_PAIR(hint_pair));
@@ -547,7 +547,7 @@ static void config_menu(Config& cfg) {
                 feedback = g_nanorc_status;
                 break;
             case 10:
-                feedback = save_config(cfg) ? "Settings saved to ~/.config/navi/navi.conf"
+                feedback = save_config(cfg) ? "Settings saved to ~/.config/fate/fate.conf"
                                             : "Could not save settings. Check HOME and permissions.";
                 break;
             case 11:
@@ -576,7 +576,7 @@ int main(int argc, char** argv) {
     set_escdelay(25);
     curs_set(1);
     palette_init();
-    bkgd(COLOR_PAIR(get_pair(NAVI_TEXT, NAVI_BASE)));
+    bkgd(COLOR_PAIR(get_pair(FATE_TEXT, FATE_BASE)));
 
     std::vector<Buffer> buffers;
     for (int i = 1; i < argc; ++i) {
@@ -611,7 +611,7 @@ int main(int argc, char** argv) {
     reload_nanorc(cfg);
 
     Mode mode = MODE_INSERT;
-    std::string message = "Welcome to navi  ·  ^S save  ·  ^X exit  ·  F2 config";
+    std::string message = "Welcome to fate  ·  ^S save  ·  ^X exit  ·  F2 config";
     if (buffers.size() > 1)
         message = std::to_string(buffers.size()) + " files  ·  F3/F4 switch  ·  ^X closes one";
     std::string prompt;

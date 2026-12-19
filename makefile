@@ -1,29 +1,20 @@
-CXX      ?= c++
+CXX ?= c++
 CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra
-LDLIBS   ?= -lncursesw
+LDLIBS ?= -lncursesw
+PREFIX ?= /usr/local
+BINDIR ?= $(PREFIX)/bin
+MANDIR ?= $(PREFIX)/share/man
+FATE_SYNTAX_DIR ?= $(CURDIR)/nano/syntax
+FATE_CPPFLAGS := -DFATE_SYNTAX_DIR='"$(FATE_SYNTAX_DIR)"'
+SRCS := src/fate.cpp src/palette.cpp src/nanorc.cpp src/buffer.cpp src/config.cpp src/render.cpp
+HDRS := src/palette.h src/nanorc.h src/buffer.h src/config.h src/render.h
 
-PREFIX     ?= /usr/local
-BINDIR     ?= $(PREFIX)/bin
-MANDIR     ?= $(PREFIX)/share/man
-DATADIR    ?= $(PREFIX)/share
-NAVI_SYNTAX_DIR ?= $(CURDIR)/syntax
+fate: $(SRCS) $(HDRS) nano/syntax/
+	$(CXX) $(CPPFLAGS) $(FATE_CPPFLAGS) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS) $(LDLIBS)
 
-ifdef PREFIX
-CXXFLAGS += -I$(PREFIX)/include
-LDFLAGS  += -L$(PREFIX)/lib
-endif
-
-CXXFLAGS += -DNAVI_SYNTAX_DIR='"$(NAVI_SYNTAX_DIR)"'
-
-SRCS := navi.cpp palette.cpp nanorc.cpp buffer.cpp config.cpp render.cpp
-HDRS := palette.h nanorc.h buffer.h config.h render.h
-
-navi: $(SRCS) $(HDRS) syntax/
-	$(CXX) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS) $(LDLIBS)
-
-syntax/:
-	@echo "ERROR: syntax/ directory is missing." >&2
-	@echo "Copy the .nanorc files from GNU nano into syntax/ before building." >&2
+nano/syntax/:
+	@echo "ERROR: nano/syntax/ directory is missing." >&2
+	@echo "The bundled GNU nano .nanorc files are required." >&2
 	@exit 1
 
 test: .nanorc-test .config-test
@@ -31,28 +22,28 @@ test: .nanorc-test .config-test
 	./.config-test
 	rm -f .nanorc-test .config-test
 
-.nanorc-test: tests/nanorc_test.cpp nanorc.cpp nanorc.h palette.cpp palette.h
-	$(CXX) $(CXXFLAGS) -I. tests/nanorc_test.cpp nanorc.cpp palette.cpp -o $@ $(LDFLAGS) $(LDLIBS)
+.nanorc-test: tests/nanorc_test.cpp src/nanorc.cpp src/nanorc.h src/palette.cpp src/palette.h
+	$(CXX) $(CPPFLAGS) $(FATE_CPPFLAGS) $(CXXFLAGS) -Isrc tests/nanorc_test.cpp src/nanorc.cpp src/palette.cpp -o $@ $(LDFLAGS) $(LDLIBS)
 
-.config-test: tests/config_test.cpp config.cpp config.h
-	$(CXX) $(CXXFLAGS) -UNAVI_SYNTAX_DIR -I. tests/config_test.cpp config.cpp -o $@ $(LDFLAGS) $(LDLIBS)
+.config-test: tests/config_test.cpp src/config.cpp src/config.h
+	$(CXX) $(CPPFLAGS) $(FATE_CPPFLAGS) $(CXXFLAGS) -Isrc tests/config_test.cpp src/config.cpp -o $@ $(LDFLAGS) $(LDLIBS)
 
 clean:
-	rm -f navi .nanorc-test .config-test
+	rm -f fate .nanorc-test .config-test
 
 install:
 	$(MAKE) clean
-	$(MAKE) NAVI_SYNTAX_DIR=$(PREFIX)/share/navi/syntax
+	$(MAKE) FATE_SYNTAX_DIR=$(PREFIX)/share/fate/syntax
 	install -d $(DESTDIR)$(BINDIR)
-	install -m 755 navi $(DESTDIR)$(BINDIR)/navi
+	install -m 755 fate $(DESTDIR)$(BINDIR)/fate
 	install -d $(DESTDIR)$(MANDIR)/man1
-	install -m 644 navi.1 $(DESTDIR)$(MANDIR)/man1/navi.1
-	install -d $(DESTDIR)$(PREFIX)/share/navi/syntax
-	install -m 644 syntax/*.nanorc $(DESTDIR)$(PREFIX)/share/navi/syntax/
+	install -m 644 fate.1 $(DESTDIR)$(MANDIR)/man1/fate.1
+	install -d $(DESTDIR)$(PREFIX)/share/fate/syntax
+	install -m 644 nano/syntax/*.nanorc $(DESTDIR)$(PREFIX)/share/fate/syntax/
 
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/navi
-	rm -f $(DESTDIR)$(MANDIR)/man1/navi.1
-	rm -rf $(DESTDIR)$(PREFIX)/share/navi
+	rm -f $(DESTDIR)$(BINDIR)/fate
+	rm -f $(DESTDIR)$(MANDIR)/man1/fate.1
+	rm -rf $(DESTDIR)$(PREFIX)/share/fate
 
 .PHONY: clean test install uninstall
