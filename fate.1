@@ -300,6 +300,7 @@ Default: 80.
 Name of a syntax definition to force, overriding file-name detection
 (see the Syntax row in the settings menu). Empty means auto-detect.
 Default: empty.
+.TP
 .B mouse
 0 or 1. Enable terminal mouse reporting (click to move the cursor, wheel
 to scroll). Default: 1 on desktop terminals, 0 on Termux.
@@ -324,18 +325,13 @@ User configuration, written by Save settings.
 .TP
 .IR <syntax dir> /*.nanorc
 Syntax definitions copied verbatim from GNU nano (GPL-3.0), loaded via
-glob. The syntax directory is discovered in this order: a
+glob from the directory selected at build time by
+.BR FATE_SYNTAX_DIR .
+A source-tree build defaults to the repository's
 .I nano/syntax/
-directory next to the running binary, a
-.I nano/syntax/
-directory derived from
-.BR argv[0] ,
-then the compile-time
-.B FATE_SYNTAX_DIR
-path (used by
-.BR "make install" ,
-which installs to
-.IR <prefix>/share/fate/syntax ).
+directory. The install target builds the program with the installed
+syntax directory, normally
+.IR <prefix>/share/fate/syntax .
 .SH ENVIRONMENT
 .TP
 .B HOME
@@ -346,11 +342,9 @@ Should be set to a terminal description with color support, such as
 .IR xterm-256color .
 .SH LIMITATIONS
 Cursor movement is byte-based, so wide CJK characters may cause cursor
-drift. Search has no replace. Very large files are slow. On macOS and
-some BSDs there is no
-.I /proc/self/exe
-and the binary must stay near its syntax directory. Mouse wheel behavior
-depends on the terminal's mouse protocol.
+drift. Search has no replace. Very large files are slow. macOS and BSD
+builds have not yet been verified by this project's CI. Mouse wheel
+behavior depends on the terminal's mouse protocol.
 .SH EXIT STATUS
 .B fate
 exits 0 after a normal quit.
