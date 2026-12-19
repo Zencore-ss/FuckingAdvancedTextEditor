@@ -2,7 +2,7 @@
 
 This file defines the operating rules for any AI agent, coding assistant, automation, or human contributor working in this repository.
 
-The short version: **do the requested work, preserve the project, respect the SemVer Forge versioning boundary, keep the docs honest, and do not rewrite the universe because someone asked for one function, amd read the AGENT-NOTEBOOK.md.**
+The short version: **do the requested work, preserve the project, respect the SemVer Forge versioning boundary, keep the docs honest, and do not rewrite the universe because someone asked for one function, and read the Agent Notebook.**
 
 ## 1. Prime Directive
 
@@ -51,7 +51,7 @@ If a rewrite seems necessary, document what is broken, why a minimal patch is in
 
 Do not delete, rename, relocate, or archive files merely because they are ugly, unfamiliar, or inconsistent with personal preference. If removal or archival is genuinely necessary, explain why and obtain maintainer approval unless explicitly authorized.
 
-The `.nanorc` files under `nano/syntax/` (including `nano/syntax/extra/`) are copied verbatim from GNU nano and licensed under the GNU GPL v3. They are third-party provenance material, not fate-authored code:
+The `.nanorc` files under `nano/syntax/` (including `nano/syntax/extra/`) are copied verbatim from GNU nano and licensed under the GNU GPL v3. They are third-party provenance material, not FATE-authored code:
 
 - Do not edit, reformat, prune, or "clean up" them. If a syntax definition must change, that is a maintainer decision.
 - Do not remove the GPL-3.0 license obligations that come with them. `LICENSE` must stay GPL-3.0 as long as these files are bundled.
@@ -116,7 +116,7 @@ The only external dependency is ncursesw. Do not add dependencies casually. Veri
 
 ## 13. File and Naming Rules
 
-Do not rename or move files unless necessary or explicitly requested. When authorized, update every affected reference: the `makefile` `SRCS`/`HDRS` lists, `#include` directives, the syntax discovery path in `src/fate.cpp`, and documentation.
+Do not rename or move files unless necessary or explicitly requested. When authorized, update every affected reference: the `makefile` `SRCS`/`HDRS` lists, `#include` directives, the syntax directory selection in `src/config.cpp`, and documentation.
 
 Note that the makefile is lowercase (`makefile`, not `Makefile`); keep it that way unless the maintainer decides otherwise.
 
@@ -153,7 +153,7 @@ At task completion, report what changed, files changed, checks actually run and 
 4. Perform a read-only audit before modifications.
 5. Check the versioning boundary (`.semver-forge.toml`) and dependencies.
 6. Implement only the authorized change.
-7. Update tests where practical (currently: build + smoke checks).
+7. Update or add relevant regression tests where practical.
 8. Update documentation.
 9. Run relevant checks.
 10. Inspect the final diff.
@@ -193,20 +193,20 @@ After editing: inspect the diff, check unintended changes, run relevant validati
 The maintainer values directness, minimal responsible changes, working software, preserved history, honest provenance for third-party code, clear versioning boundaries, and documentation that matches reality. Treat the project like it matters — it is a public showcase piece.
 
 
-## 22. Repository Layout and Third-Party Nano Material
+## 25. Repository Layout and Third-Party Nano Material
 
 FATE's application-owned C++ implementation lives in `src/`. Keep application source and headers there. Tests remain in `tests/`.
 
 The bundled GNU nano material lives under `nano/`, with syntax definitions in `nano/syntax/` and the corresponding license copy at `nano/LICENSE`. Preserve third-party files and their provenance exactly. Do not edit, reformat, prune, or regenerate them. Project-owned references may be updated when paths change.
 
-## 23. Living Agent Notebook
+## 26. Agent Notebook
 
-`AGENT-NOTEBOOK.md` is the project's living engineering notebook. It may record ideas, discussions, decisions, implementation details, goals, future tasks, uncertainties, and useful observations. Read it before substantial work and add entries when useful. Never rewrite, erase, or silently alter historical entries to make them match current names or decisions. New information is appended; corrections are recorded as new entries with context.
+`AGENT-NOTEBOOK.md` is the maintainer's living notebook. It is not repository documentation and its title and identity are maintainer-owned. Do not rename it, retitle it, reorganize it, or alter its existing content. When explicitly asked to add information, append an entry while preserving the existing material and the maintainer's instructions in the file.
 
-## 24. Branch and Pull Request Workflow
+## 27. Branch and Pull Request Workflow
 
 Keep `main` stable. Create feature or fix branches from `development`, and open pull requests targeting `development`. Do not merge pull requests or push task work directly to `main`. The repository owner performs the release merge from stabilized `development` into `main`.
 
-## 25. FATE Identity
+## 28. FATE Identity
 
-The current product identity is **FATE**, expanded as **Fucking Advanced Text Editor**. The executable and installed command are `fate`; application configuration is stored under `~/.config/fate/fate.conf`; installed application data is under `share/fate/`. Historical notebook entries may retain the former Navi name where it accurately describes past events.
+The current product identity is **FATE**, expanded as **Fucking Advanced Text Editor**. The executable and installed command are `fate`; application configuration is stored under `~/.config/fate/fate.conf`; installed application data is under `share/fate/`. Historical records may retain the former Navi name where it accurately describes past events.
