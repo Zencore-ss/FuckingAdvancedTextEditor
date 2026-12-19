@@ -16,10 +16,10 @@ Do not treat a narrow request as permission to redesign unrelated systems.
 
 - **nano's half:** modeless insert-by-default, visible shortcut footer, Ctrl-S save, Ctrl-X exit, Ctrl-K / Ctrl-U line cut/paste, nanorc-compatible syntax highlighting.
 - **vi's half:** Esc drops into Normal mode with hjkl motions, w/b word movement, gg/G file jumps, dd/yy/p line operations, x delete, :wq.
-- **Targets:** Termux, konsole, xterm, and desktop Linux. Works out of the box after `make` — no external config files, no nano installrequired.
+- **Targets:** Termux, konsole, xterm, and desktop Linux. Works out of the box after `make` — no external config files, no nano install required.
 - **Provenance:** the `nano/syntax/` directory contains `.nanorc` files copied verbatim from GNU nano (GPL-3.0). The whole repository is GPL-3.0 as a consequence.
 
-Project-specific goals and architecture are documented in the repository itself; `docs/fate-design-notes.txt` is the original design and handoff specification. Where `docs/fate-design-notes.txt` and the actual code disagree, the code is the source of truth for what the editor currently does, and the task decides which one to update.
+Project-specific goals and architecture are documented in the repository itself; `docs/ROADMAP.md` records accepted future work. Historical source prompts, if retained under `docs/archive/`, are archival context rather than current implementation specifications.
 
 ## 3. Scope Control
 
@@ -90,7 +90,7 @@ Do not claim documentation is current without checking it against the implementa
 
 Every exposed command, keybinding, config option, or user-facing control must have honest operational behavior. It must be implemented, explicitly disabled, intentionally hidden, or clearly documented as unsupported. Active dead placeholders are prohibited. Validate inputs and report errors clearly.
 
-Known honest-limitation examples already accepted and documented in `docs/fate-design-notes.txt`: no undo/redo, byte-based cursor movement, first-match-only search, no mouse support, config toggle for auto-indent that is not yet implemented. Keep limitations documented rather than pretending they do not exist.
+Known limitations must be checked against current implementation and documented in `README.md` and `fate.1`. Do not carry forward stale limitations from historical design material. Current known limitations include byte-based cursor movement, no soft wrap, and no search-and-replace.
 
 ## Write Authorization
 

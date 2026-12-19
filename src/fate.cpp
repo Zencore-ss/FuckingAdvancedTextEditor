@@ -345,7 +345,7 @@ static void config_menu(Config& cfg) {
         "Split document lines at the configured text width while editing.",
         "Column limit used by hard wrapping. It does not soft-wrap display.",
         "Select a loaded syntax definition, or Auto for filename detection.",
-        "Enable or disable mouse reporting and pointer fategation.",
+        "Enable or disable mouse reporting and pointer navigation.",
         "Reload syntax definitions from the application syntax directory.",
         "Write the current settings to ~/.config/fate/fate.conf.",
         "Close this menu and return to the editor.",
@@ -611,7 +611,7 @@ int main(int argc, char** argv) {
     reload_nanorc(cfg);
 
     Mode mode = MODE_INSERT;
-    std::string message = "Welcome to fate  ·  ^S save  ·  ^X exit  ·  F2 config";
+    std::string message = "Welcome to FATE  ·  ^S save  ·  ^X exit  ·  F2 config";
     if (buffers.size() > 1)
         message = std::to_string(buffers.size()) + " files  ·  F3/F4 switch  ·  ^X closes one";
     std::string prompt;
