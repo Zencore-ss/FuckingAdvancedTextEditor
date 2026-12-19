@@ -5,12 +5,12 @@ PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 MANDIR ?= $(PREFIX)/share/man
 FATE_SYNTAX_DIR ?= $(CURDIR)/nano/syntax
-FATE_CPPFLAGS := -DFATE_SYNTAX_DIR='"$(FATE_SYNTAX_DIR)"'
+FATE_CPPFLAGS := -I$(PREFIX)/include -DFATE_SYNTAX_DIR='"$(FATE_SYNTAX_DIR)"'
 SRCS := src/fate.cpp src/palette.cpp src/nanorc.cpp src/buffer.cpp src/config.cpp src/render.cpp
 HDRS := src/palette.h src/nanorc.h src/buffer.h src/config.h src/render.h
 
 fate: $(SRCS) $(HDRS) nano/syntax/
-	$(CXX) $(CPPFLAGS) $(FATE_CPPFLAGS) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS) $(LDLIBS)
+	$(CXX) $(CPPFLAGS) $(FATE_CPPFLAGS) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS) -L$(PREFIX)/lib $(LDLIBS)
 
 nano/syntax/:
 	@echo "ERROR: nano/syntax/ directory is missing." >&2

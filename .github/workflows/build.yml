@@ -26,5 +26,5 @@ jobs:
         run: |
           test -x /tmp/fate-pkg/usr/local/bin/fate
           test -f /tmp/fate-pkg/usr/local/share/man/man1/fate.1
-          test -f /tmp/fate-pkg/usr/local/share/fate/nano/syntax/c.nanorc
-          test -f /tmp/fate-pkg/usr/local/share/fate/nano/syntax/default.nanorc
+          test -f /tmp/fate-pkg/usr/local/share/fate/syntax/c.nanorc
+          test -f /tmp/fate-pkg/usr/local/share/fate/syntax/default.nanorc

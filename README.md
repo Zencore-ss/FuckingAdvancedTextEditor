@@ -117,7 +117,7 @@ when you save settings from the F2 menu). Options:
     mouse         0 or 1, default 1 (0 on Termux)
 
 The syntax directory is application-owned and is not stored in the user
-configuration. Source-tree builds use the bundled `nano/nano/syntax/` directory.
+configuration. Source-tree builds use the bundled `nano/syntax/` directory.
 The install target compiles the installed directory into the program,
 using `$PREFIX/share/fate/syntax` on Termux and the selected install
 prefix on desktop Linux.
@@ -126,7 +126,7 @@ prefix on desktop Linux.
 
 fate bundles the syntax definition files from GNU nano in the `nano/syntax/`
 directory. These files are copied verbatim and are licensed under the
-GNU GPL v3 - see LICENSE and syntax/README for the full text. fate's own
+GNU GPL v3 - see LICENSE and nano/syntax/README for the full text. fate's own
 source code is also GPL-3.0, so the entire repository is a single license.
 
 ## Known limitations

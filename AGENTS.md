@@ -17,7 +17,7 @@ Do not treat a narrow request as permission to redesign unrelated systems.
 - **nano's half:** modeless insert-by-default, visible shortcut footer, Ctrl-S save, Ctrl-X exit, Ctrl-K / Ctrl-U line cut/paste, nanorc-compatible syntax highlighting.
 - **vi's half:** Esc drops into Normal mode with hjkl motions, w/b word movement, gg/G file jumps, dd/yy/p line operations, x delete, :wq.
 - **Targets:** Termux, konsole, xterm, and desktop Linux. Works out of the box after `make` — no external config files, no nano installrequired.
-- **Provenance:** the `nano/nano/syntax/` directory contains `.nanorc` files copied verbatim from GNU nano (GPL-3.0). The whole repository is GPL-3.0 as a consequence.
+- **Provenance:** the `nano/syntax/` directory contains `.nanorc` files copied verbatim from GNU nano (GPL-3.0). The whole repository is GPL-3.0 as a consequence.
 
 Project-specific goals and architecture are documented in the repository itself; `docs/fate-design-notes.txt` is the original design and handoff specification. Where `docs/fate-design-notes.txt` and the actual code disagree, the code is the source of truth for what the editor currently does, and the task decides which one to update.
 
@@ -51,11 +51,11 @@ If a rewrite seems necessary, document what is broken, why a minimal patch is in
 
 Do not delete, rename, relocate, or archive files merely because they are ugly, unfamiliar, or inconsistent with personal preference. If removal or archival is genuinely necessary, explain why and obtain maintainer approval unless explicitly authorized.
 
-The `.nanorc` files under `nano/nano/syntax/` (including `syntax/extra/`) are copied verbatim from GNU nano and licensed under the GNU GPL v3. They are third-party provenance material, not fate-authored code:
+The `.nanorc` files under `nano/syntax/` (including `nano/nano/syntax/extra/`) are copied verbatim from GNU nano and licensed under the GNU GPL v3. They are third-party provenance material, not fate-authored code:
 
 - Do not edit, reformat, prune, or "clean up" them. If a syntax definition must change, that is a maintainer decision.
 - Do not remove the GPL-3.0 license obligations that come with them. `LICENSE` must stay GPL-3.0 as long as these files are bundled.
-- If `nano/nano/syntax/` files are ever refreshed from upstream nano, that refresh must be its own focused change, clearly described as such in the commit message.
+- If `nano/syntax/` files are ever refreshed from upstream nano, that refresh must be its own focused change, clearly described as such in the commit message.
 
 ## 6. Versioning: SemVer Forge Ownership (cli cmd [svf next])
 
@@ -82,7 +82,7 @@ If a change affects behavior, usage, configuration, architecture, build steps, d
 
 - `docs/fate-design-notes.txt` — design and handoff specification.
 - `README.md` — when it exists, it must match actual keybindings, build steps, and features.
-- The in-editor footer/help line in `render.cpp` — must list only shortcuts that actually work.
+- The in-editor footer/help line in `src/render.cpp` — must list only shortcuts that actually work.
 
 Do not claim documentation is current without checking it against the implementation.
 
@@ -110,13 +110,13 @@ fate is an interactive ncurses application, so automated smoke testing is limite
 
 - Verify the binary launches and renders with a real file argument in a terminal (or a pty); `TERM` must be set to something adequate (e.g. `xterm-256color`).
 - Verify behavior on the stated targets when available: Termux, konsole, xterm, desktop Linux. State explicitly which targets were actually tested and which were not.
-- When touching the nanorc parser, load the bundled `nano/nano/syntax/` files and confirm highlighting rules compile without errors.
+- When touching the nanorc parser, load the bundled `nano/syntax/` files and confirm highlighting rules compile without errors.
 
 Do not run mutating commands unless authorized. If a check cannot run, state that clearly. Never claim builds or tests passed unless actually run.
 
 ## 11. Lint and Style Rules
 
-Follow the existing C++17 style in the repository: the module layout (`fate.cpp`, `palette`, `nanorc`, `buffer`, `config`, `render`), the header/implementation pairing, and the naming and formatting already present. Preserve behavior while fixing lint or warning issues. Avoid unrelated formatting churn.
+Follow the existing C++17 style in the repository: the module layout (`src/fate.cpp`, `palette`, `nanorc`, `buffer`, `config`, `render`), the header/implementation pairing, and the naming and formatting already present. Preserve behavior while fixing lint or warning issues. Avoid unrelated formatting churn.
 
 ## 12. Dependency Rules
 
@@ -124,7 +124,7 @@ The only external dependency is ncursesw. Do not add dependencies casually. Veri
 
 ## 13. File and Naming Rules
 
-Do not rename or move files unless necessary or explicitly requested. When authorized, update every affected reference: the `makefile` `SRCS`/`HDRS` lists, `#include` directives, the syntax discovery path in `fate.cpp`, and documentation.
+Do not rename or move files unless necessary or explicitly requested. When authorized, update every affected reference: the `makefile` `SRCS`/`HDRS` lists, `#include` directives, the syntax discovery path in `src/fate.cpp`, and documentation.
 
 Note that the makefile is lowercase (`makefile`, not `Makefile`); keep it that way unless the maintainer decides otherwise.
 
