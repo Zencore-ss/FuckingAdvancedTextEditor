@@ -51,7 +51,7 @@ If a rewrite seems necessary, document what is broken, why a minimal patch is in
 
 Do not delete, rename, relocate, or archive files merely because they are ugly, unfamiliar, or inconsistent with personal preference. If removal or archival is genuinely necessary, explain why and obtain maintainer approval unless explicitly authorized.
 
-The `.nanorc` files under `nano/syntax/` (including `nano/nano/syntax/extra/`) are copied verbatim from GNU nano and licensed under the GNU GPL v3. They are third-party provenance material, not fate-authored code:
+The `.nanorc` files under `nano/syntax/` (including `nano/syntax/extra/`) are copied verbatim from GNU nano and licensed under the GNU GPL v3. They are third-party provenance material, not fate-authored code:
 
 - Do not edit, reformat, prune, or "clean up" them. If a syntax definition must change, that is a maintainer decision.
 - Do not remove the GPL-3.0 license obligations that come with them. `LICENSE` must stay GPL-3.0 as long as these files are bundled.
@@ -98,7 +98,7 @@ Commands that mutate project files, configuration, Git state, build outputs, or 
 
 ## 10. Build, Testing, and Validation
 
-The project builds with a single command and has no test suite. Run the most relevant available checks before finishing:
+The project builds with a single command and includes parser/configuration regression tests. Run the most relevant available checks before finishing:
 
 ```bash
 make clean && make
