@@ -31,7 +31,7 @@ cohesive pastel color palette.
   via the settings menu; off by default on Termux, so taps summon the soft
   keyboard as usual)
 - File type shown in the status bar (e.g. `[c]`, `[python]`)
-- Works on Termux, konsole, xterm, desktop Linux, macOS
+- Designed for Termux and desktop Linux terminals, including konsole and xterm
 
 ## Build
 
@@ -140,9 +140,7 @@ source code is also GPL-3.0, so the entire repository is a single license.
   space inside the limit
 - Search has no replace; `^F` and `:/pattern` find matches with n/N repeat
 - Very large files (>100MB) will be slow - no gap buffer, no lazy load
-- macOS and some BSDs have no /proc/self/exe - path discovery relies on
-  argv[0] or the compile-time FATE_SYNTAX_DIR macro; moving the binary
-  away from its syntax/ folder will break highlighting there
+- macOS and BSD builds have not yet been verified by this project's CI
 - Mouse wheel scrolling cannot be verified on all terminals; click-to-move
   uses the standard xterm SGR mouse protocol
 
