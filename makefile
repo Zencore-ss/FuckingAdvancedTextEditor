@@ -26,7 +26,7 @@ test: .nanorc-test .config-test
 	$(CXX) $(CPPFLAGS) $(FATE_CPPFLAGS) $(CXXFLAGS) -Isrc tests/nanorc_test.cpp src/nanorc.cpp src/palette.cpp -o $@ $(LDFLAGS) $(LDLIBS)
 
 .config-test: tests/config_test.cpp src/config.cpp src/config.h
-	$(CXX) $(CPPFLAGS) $(FATE_CPPFLAGS) $(CXXFLAGS) -Isrc tests/config_test.cpp src/config.cpp -o $@ $(LDFLAGS) $(LDLIBS)
+	$(CXX) $(CPPFLAGS) -UFATE_SYNTAX_DIR $(CXXFLAGS) -Isrc tests/config_test.cpp src/config.cpp -o $@ $(LDFLAGS) $(LDLIBS)
 
 clean:
 	rm -f fate .nanorc-test .config-test
