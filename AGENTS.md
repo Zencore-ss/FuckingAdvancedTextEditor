@@ -57,30 +57,22 @@ The `.nanorc` files under `nano/syntax/` (including `nano/syntax/extra/`) are co
 - Do not remove the GPL-3.0 license obligations that come with them. `LICENSE` must stay GPL-3.0 as long as these files are bundled.
 - If `nano/syntax/` files are ever refreshed from upstream nano, that refresh must be its own focused change, clearly described as such in the commit message.
 
-## 6. Versioning: SemVer Forge Ownership (cli cmd [svf next])
+## 6. Versioning: SemVer Forge Ownership
 
-The presence of the configuration file named `.semver-forge.toml` at the repository root indicates that versioning is owned by an external version control management system, built and operated by the repository owner. **Versioning is not to be touched if that file is present.**
+The root `.semver-forge.toml` makes SemVer Forge the authority for version state. Do not manually edit `VERSION`, version values, tags, or SemVer Forge versioning rules. SemVer Forge project identity metadata may be updated when the maintainer explicitly approves an application rename; do not change version policy, baseline, or synchronization behavior as part of that metadata update.
 
-Concretely, while `.semver-forge.toml` exists:
+SemVer Forge derives version bumps from commit history and configured conventional commit types. Write accurate, specific commit messages. Do not manually perform a version bump or duplicate SemVer Forge's work.
 
-- Do not manually edit, bump, or overwrite `VERSION` or any version value in any file, as part of any change, for any reason.
-- Do not create, move, or delete version tags.
-- Do not alter versioning-related settings in `.semver-forge.toml` or attempt to synchronize version values.
-- Version changes happen exclusively through SemVer Forge and its configured workflow, driven by the repository owner.
+## 7. Changelog: Commit History Is the Source
 
-Commit messages still matter to versioning: SemVer Forge derives bumps from conventional commit types (`feat` → minor, `fix`/`perf` → patch, with `docs`, `style`, `refactor`, `test`, `build`, `ci`, `chore` ignored). Write accurate commit messages and let Forge do its job.
-
-If `.semver-forge.toml` is ever absent from the repository root, this restriction is lifted and normal Semantic Versioning practice applies (PATCH for compatible fixes, MINOR for backward-compatible functionality, MAJOR for incompatible changes).
-
-## 7. Changelog: Semver Forge Ownership (cli cmd [svf next] or [svf changelog])
-
-The`CHANGELOG.md` is currently included in the scope of the semver forge version control ownership. the same rules from section **6 Versioning** apply to the changelog, it uses the commit history from the prrvious run till the present run and adds the commit messages to the chsngr log. this is why commit messages matter more then just for versioning they define the change log. as the above section declares the change log should never be manually edited without explicit authorization from the repository owner or the external version Control Management system maintainer 
+`CHANGELOG.md` belongs to SemVer Forge. It is generated from commit history, so commit messages are the changelog's source material. Do not edit, regenerate, or otherwise modify `CHANGELOG.md` manually. Keep commit subjects and bodies factual, specific, and useful. A vague or careless commit message becomes a vague or careless changelog entry.
 
 ## 8. Documentation Must Stay Current
 
 If a change affects behavior, usage, configuration, architecture, build steps, dependencies, or developer workflow, update the relevant documentation in the same change set. Known documentation surfaces for this project:
 
-- `docs/fate-design-notes.txt` — design and handoff specification.
+- `docs/ROADMAP.md` — accepted future work.
+- `docs/archive/` — historical source artifacts; preserve their contents unless explicitly asked to revise them.
 - `README.md` — when it exists, it must match actual keybindings, build steps, and features.
 - The in-editor footer/help line in `src/render.cpp` — must list only shortcuts that actually work.
 
@@ -116,7 +108,7 @@ Do not run mutating commands unless authorized. If a check cannot run, state tha
 
 ## 11. Lint and Style Rules
 
-Follow the existing C++17 style in the repository: the module layout (`src/fate.cpp`, `palette`, `nanorc`, `buffer`, `config`, `render`), the header/implementation pairing, and the naming and formatting already present. Preserve behavior while fixing lint or warning issues. Avoid unrelated formatting churn.
+Follow the existing C++17 style in the repository: the module layout (`src/fate.cpp`, `src/palette`, `src/nanorc`, `src/buffer`, `src/config`, `src/render`), the header/implementation pairing, and the naming and formatting already present. Preserve behavior while fixing lint or warning issues. Avoid unrelated formatting churn.
 
 ## 12. Dependency Rules
 
