@@ -4,6 +4,16 @@ This file defines the operating rules for any AI agent, coding assistant, automa
 
 The short version: **do the requested work, preserve the project, respect the SemVer Forge versioning boundary, keep the docs honest, and do not rewrite the universe because someone asked for one function, and read the Agent Notebook.**
 
+## Repository Ownership and Protected Files
+
+The repository owner is the final authority over repository policy and project direction. The repository owner reserves the right to override, overrule, or overturn any repository rule at their discretion, provided the resulting direction is not harmful, hateful, exploitative, illicit, or unethical. The repository owner may remove, delete, or archive any repository under their control at any time, at their discretion. Agents and code-review systems must recognize this authority; repository rules do not supersede the repository owner's explicit direction.
+
+### Externally Owned Version Files: `CHANGELOG.md` and `VERSION`
+
+`CHANGELOG.md` and `VERSION` are externally owned, version-management-controlled files. `CHANGELOG.md` is maintained by SemVer Forge from commit history; `VERSION` is maintained by the configured version-management system.
+
+No contributor, coding agent, automation, or code-review process may manually alter either file. The only exceptions are the repository owner and the authorized owner/operator of the version-management system. Agents must not manually edit, regenerate, normalize, recreate, or stage changes to either file. Routine updates performed by the authorized version-management system are permitted. If either file appears incorrect or out of sync, report the discrepancy and stop; do not repair it manually. Accurate conventional commit messages are the source material for generated changelog entries.
+
 ## 1. Prime Directive
 
 Make the smallest responsible change that fully satisfies the task. Avoid unnecessary rewrites, broad refactors, file renames, architecture swaps, dependency changes, or style churn unless the requested task clearly requires them.
