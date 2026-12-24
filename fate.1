@@ -1,11 +1,11 @@
-.TH NAVI 1 "2026-12-15" "navi 0.1.0" "User Commands"
+.TH FATE 1 "2026-12-15" "fate 0.1.0" "User Commands"
 .SH NAME
-navi \- terminal text editor, a hybrid of nano's approachability and vi's modal editing
+fate \- terminal text editor, a hybrid of nano's approachability and vi's modal editing
 .SH SYNOPSIS
-.B navi
+.B fate
 .RI [ file ]
 .SH DESCRIPTION
-.B navi
+.B fate
 is a terminal text editor written in C++17 on ncurses. It blends two
 editing models: nano's modeless insert-by-default editing with a visible
 shortcut footer, and vi's modal Normal mode with
@@ -14,13 +14,13 @@ word motions, line operations, and
 .B :wq
 style commands.
 .PP
-Syntax highlighting is nanorc-compatible: navi loads the bundled
+Syntax highlighting is nanorc-compatible: fate loads the bundled
 .I .nanorc
 files copied verbatim from GNU nano, remapped onto a cohesive
 Catppuccin Mocha-inspired palette. No external nano installation is
 required.
 .PP
-.B navi
+.B fate
 targets Termux, konsole, xterm, and desktop Linux, and works out of the
 box after building: no configuration directory is created until you save
 settings, and no other files are needed.
@@ -30,9 +30,9 @@ settings, and no other files are needed.
 Open one or more files at startup, each in its own buffer; see
 .B BUFFERS .
 The shell expands wildcards before
-.B navi
+.B fate
 runs, and
-.B navi
+.B fate
 also expands arguments containing
 .BR * ,
 .B ?
@@ -62,7 +62,7 @@ prompt.
 Close the current buffer and move to the next;
 .B :wq
 saves first. Closing the last buffer exits
-.BR navi .
+.BR fate .
 Unsaved changes require a second
 .B Ctrl-X
 to close without saving.
@@ -92,7 +92,7 @@ Open the scrollable help window. Works in both Insert and Normal mode.
 .TP
 .B Ctrl-C
 Cancel the current prompt or close the active dialog (config menu, help
-window). The terminal-level interrupt is disabled while navi runs, so this
+window). The terminal-level interrupt is disabled while fate runs, so this
 key is handled by the editor itself.
 .TP
 .B F2
@@ -122,7 +122,7 @@ set to 1, lines are instead broken as you type at the last space before
 .IR text_width ,
 nano-style. Lines without a breakable space inside the limit are left
 long, and columns are counted in bytes like everywhere else in
-.BR navi .
+.BR fate .
 Soft wrapping (long lines displayed across several rows without changing
 the buffer) is planned; see
 .I docs/ROADMAP.md
@@ -263,7 +263,7 @@ and the cursor position as
 .IB line : column .
 .SH CONFIGURATION
 Settings live in
-.IR ~/.config/navi/navi.conf .
+.IR ~/.config/fate/fate.conf .
 The file is written automatically when you choose Save settings in the
 menu; it is never created otherwise. Each line is
 .IB key " " value :
@@ -300,6 +300,7 @@ Default: 80.
 Name of a syntax definition to force, overriding file-name detection
 (see the Syntax row in the settings menu). Empty means auto-detect.
 Default: empty.
+.TP
 .B mouse
 0 or 1. Enable terminal mouse reporting (click to move the cursor, wheel
 to scroll). Default: 1 on desktop terminals, 0 on Termux.
@@ -307,35 +308,30 @@ to scroll). Default: 1 on desktop terminals, 0 on Termux.
 .B syntax directory
 The syntax directory is selected by the application build, not by the user
 configuration. Source-tree builds use the bundled
-.I syntax/
+.I nano/syntax/
 directory. The install target compiles the installed directory into the
 program, normally
-.B $PREFIX/share/navi/syntax
+.B $PREFIX/share/fate/syntax
 on Termux or
-.B /usr/local/share/navi/syntax
+.B /usr/local/share/fate/syntax
 for the default desktop prefix.
 .PP
 Unknown keys and malformed values are ignored; the built-in defaults
 apply to anything missing.
 .SH FILES
 .TP
-.I ~/.config/navi/navi.conf
+.I ~/.config/fate/fate.conf
 User configuration, written by Save settings.
 .TP
 .IR <syntax dir> /*.nanorc
 Syntax definitions copied verbatim from GNU nano (GPL-3.0), loaded via
-glob. The syntax directory is discovered in this order: a
-.I syntax/
-directory next to the running binary, a
-.I syntax/
-directory derived from
-.BR argv[0] ,
-then the compile-time
-.B NAVI_SYNTAX_DIR
-path (used by
-.BR "make install" ,
-which installs to
-.IR <prefix>/share/navi/syntax ).
+glob from the directory selected at build time by
+.BR FATE_SYNTAX_DIR .
+A source-tree build defaults to the repository's
+.I nano/syntax/
+directory. The install target builds the program with the installed
+syntax directory, normally
+.IR <prefix>/share/fate/syntax .
 .SH ENVIRONMENT
 .TP
 .B HOME
@@ -346,13 +342,11 @@ Should be set to a terminal description with color support, such as
 .IR xterm-256color .
 .SH LIMITATIONS
 Cursor movement is byte-based, so wide CJK characters may cause cursor
-drift. Search has no replace. Very large files are slow. On macOS and
-some BSDs there is no
-.I /proc/self/exe
-and the binary must stay near its syntax directory. Mouse wheel behavior
-depends on the terminal's mouse protocol.
+drift. Search has no replace. Very large files are slow. macOS and BSD
+builds have not yet been verified by this project's CI. Mouse wheel
+behavior depends on the terminal's mouse protocol.
 .SH EXIT STATUS
-.B navi
+.B fate
 exits 0 after a normal quit.
 .SH SEE ALSO
 .BR nano (1),
@@ -365,5 +359,5 @@ license; see
 .I /usr/share/common-licenses/GPL-3
 or the LICENSE file in the source repository.
 .SH AUTHORS
-navi is developed by Zenrich Shadowstep (Zencore-ss).
-This manual page documents observed behavior as of navi 0.1.0.
+fate is developed by Zenrich Shadowstep (Zencore-ss).
+This manual page documents observed behavior as of fate 0.1.0.

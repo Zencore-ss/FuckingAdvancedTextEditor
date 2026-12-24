@@ -58,7 +58,7 @@ bool Buffer::load(const std::string& path) {
 bool Buffer::save(const std::string& path) {
     std::string target = path.empty() ? filename : path;
     if (target.empty()) return false;
-    std::string tmp = target + ".navi.tmp";
+    std::string tmp = target + ".fate.tmp";
     {
         std::ofstream f(tmp);
         if (!f) return false;

@@ -8,7 +8,7 @@
 #include <string>
 
 int main() {
-    char temp_template[] = "/tmp/navi-config-test-XXXXXX";
+    char temp_template[] = "/tmp/fate-config-test-XXXXXX";
     char* temp_root = mkdtemp(temp_template);
     if (!temp_root) {
         std::cerr << "could not create temporary test directory\n";
@@ -20,12 +20,12 @@ int main() {
     const std::filesystem::path prefix =
         root / "data" / "data" / "com.termux" / "files" / "usr";
     const std::filesystem::path syntax_dir =
-        prefix / "share" / "navi" / "syntax";
-    std::filesystem::create_directories(home / ".config" / "navi");
+        prefix / "share" / "fate" / "syntax";
+    std::filesystem::create_directories(home / ".config" / "fate");
     std::filesystem::create_directories(syntax_dir);
 
     {
-        std::ofstream config(home / ".config" / "navi" / "navi.conf");
+        std::ofstream config(home / ".config" / "fate" / "fate.conf");
         config << "nanorc /usr/share/nano/*.nanorc\n";
         config << "tab_width 8\n";
         config << "text_width 120\n";
@@ -50,7 +50,7 @@ int main() {
     cfg.syntax_name = "shell";
     ok &= save_config(cfg);
 
-    std::ifstream saved(home / ".config" / "navi" / "navi.conf");
+    std::ifstream saved(home / ".config" / "fate" / "fate.conf");
     std::ostringstream contents;
     contents << saved.rdbuf();
     const std::string saved_text = contents.str();
@@ -59,7 +59,7 @@ int main() {
     ok &= saved_text.find("syntax shell") != std::string::npos;
 
     {
-        std::ofstream config(home / ".config" / "navi" / "navi.conf");
+        std::ofstream config(home / ".config" / "fate" / "fate.conf");
         config << "tab_width 0\n";
         config << "text_width 900\n";
     }

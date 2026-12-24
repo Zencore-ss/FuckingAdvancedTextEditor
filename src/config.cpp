@@ -7,13 +7,13 @@
 #include <algorithm>
 
 std::string default_nanorc_path() {
-#ifdef NAVI_SYNTAX_DIR
-    return std::string(NAVI_SYNTAX_DIR) + "/*.nanorc";
+#ifdef FATE_SYNTAX_DIR
+    return std::string(FATE_SYNTAX_DIR) + "/*.nanorc";
 #else
     const char* prefix = getenv("PREFIX");
     if (prefix && std::strstr(prefix, "com.termux"))
-        return std::string(prefix) + "/share/navi/syntax/*.nanorc";
-    return "/usr/share/navi/syntax/*.nanorc";
+        return std::string(prefix) + "/share/fate/syntax/*.nanorc";
+    return "/usr/share/fate/syntax/*.nanorc";
 #endif
 }
 
@@ -24,7 +24,7 @@ Config load_config() {
     const char* home = getenv("HOME");
     if (!home) return c;
 
-    std::ifstream f(std::string(home) + "/.config/navi/navi.conf");
+    std::ifstream f(std::string(home) + "/.config/fate/fate.conf");
     if (!f) return c;
 
     std::string line;
@@ -52,11 +52,11 @@ bool save_config(const Config& c) {
     if (!home) return false;
 
     const std::string config_dir = std::string(home) + "/.config";
-    const std::string dir = config_dir + "/navi";
+    const std::string dir = config_dir + "/fate";
     mkdir(config_dir.c_str(), 0755);
     mkdir(dir.c_str(), 0755);
 
-    std::ofstream f(dir + "/navi.conf");
+    std::ofstream f(dir + "/fate.conf");
     if (!f) return false;
 
     f << "tab_width "    << c.tab_width    << "\n";

@@ -1,4 +1,4 @@
-# navi roadmap
+# FATE roadmap
 
 Living document for planned features. An entry here means the feature is
 wanted and roughly understood - it is not scheduled and not promised.
@@ -27,7 +27,7 @@ fit). Not started.
 Kate-inspired extensibility: run external commands against the buffer,
 pipe the current line or a selection through a tool, and a small plugin
 surface (likely scripts invoked with the buffer or a temp file as
-input). Deliberately deferred: navi's value is being small, stable, and
+input). Deliberately deferred: FATE's value is being small, stable, and
 unambiguous, and a plugin API freezes internals too early. Revisit once
 the core feature set settles.
 

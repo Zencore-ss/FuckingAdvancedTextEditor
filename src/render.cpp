@@ -32,8 +32,8 @@ const LineStyle& style_for(const std::string& l, const Syntax* syn,
             for (auto it2 = begin; it2 != end; ++it2) {
                 size_t s = it2->position();
                 size_t e = s + it2->length();
-                int fg = r.fg >= 0 ? r.fg : NAVI_TEXT;
-                int bg = r.bg >= 0 ? r.bg : NAVI_BASE;
+                int fg = r.fg >= 0 ? r.fg : FATE_TEXT;
+                int bg = r.bg >= 0 ? r.bg : FATE_BASE;
                 int p  = get_pair(fg, bg);
                 for (size_t i = s; i < e && i < l.size(); ++i) {
                     st.pairs[i] = p;
@@ -65,7 +65,7 @@ void render_draw(const Buffer& buf, const Config& cfg,
     int H, W;
     getmaxyx(stdscr, H, W);
 
-    int default_pair = get_pair(NAVI_TEXT, NAVI_BASE);
+    int default_pair = get_pair(FATE_TEXT, FATE_BASE);
     bkgd(COLOR_PAIR(default_pair));
     erase();
 
@@ -79,11 +79,11 @@ void render_draw(const Buffer& buf, const Config& cfg,
             if (line_i < buf.num_lines()) {
                 char num[16];
                 snprintf(num, sizeof(num), "%4d ", line_i + 1);
-                int nump = get_pair(NAVI_SUBTEXT, NAVI_BASE);
+                int nump = get_pair(FATE_SUBTEXT, FATE_BASE);
                 attron(COLOR_PAIR(nump));
                 mvaddstr(row, 0, num);
                 attroff(COLOR_PAIR(nump));
-                int sepp = get_pair(NAVI_OVERLAY, NAVI_BASE);
+                int sepp = get_pair(FATE_OVERLAY, FATE_BASE);
                 attron(COLOR_PAIR(sepp));
                 mvaddch(row, 5, ACS_VLINE);
                 attroff(COLOR_PAIR(sepp));
@@ -134,7 +134,7 @@ void render_draw(const Buffer& buf, const Config& cfg,
 
     // ── Status bar ─────────────────────────────────────────────
     int status_y = H - 3;
-    int status_pair = get_pair(NAVI_BASE, NAVI_SURFACE);
+    int status_pair = get_pair(FATE_BASE, FATE_SURFACE);
     attron(COLOR_PAIR(status_pair) | A_BOLD);
     mvhline(status_y, 0, ' ', W);
     const char* mode_name = (mode == MODE_INSERT) ? "INSERT" : "NORMAL";
@@ -152,13 +152,13 @@ void render_draw(const Buffer& buf, const Config& cfg,
     // ── Message / prompt line ─────────────────────────────────
     int msg_y = H - 2;
     if (!prompt.empty()) {
-        int p = get_pair(NAVI_PEACH, NAVI_BASE);
+        int p = get_pair(FATE_PEACH, FATE_BASE);
         attron(COLOR_PAIR(p));
         mvhline(msg_y, 0, ' ', W);
         mvaddnstr(msg_y, 0, prompt.c_str(), W);
         attroff(COLOR_PAIR(p));
     } else if (!message.empty()) {
-        int p = get_pair(NAVI_YELLOW, NAVI_BASE);
+        int p = get_pair(FATE_YELLOW, FATE_BASE);
         attron(COLOR_PAIR(p));
         mvhline(msg_y, 0, ' ', W);
         mvaddnstr(msg_y, 0, message.c_str(), W);
@@ -167,7 +167,7 @@ void render_draw(const Buffer& buf, const Config& cfg,
 
     // ── Help footer ────────────────────────────────────────────
     int help_y = H - 1;
-    int help_pair = get_pair(NAVI_SUBTEXT, NAVI_MANTLE);
+    int help_pair = get_pair(FATE_TEXT, FATE_MANTLE);
     attron(COLOR_PAIR(help_pair));
     mvhline(help_y, 0, ' ', W);
     const char* help = (W >= 76)
