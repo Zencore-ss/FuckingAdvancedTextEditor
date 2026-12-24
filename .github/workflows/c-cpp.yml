@@ -2,11 +2,31 @@ name: C/C++ CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "development" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "development" ]
 
 jobs:
+  unit-tests:
+    name: unit tests (ASan and UBSan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ncurses
+        run: sudo apt-get update && sudo apt-get install -y libncursesw5-dev
+      - name: Run parser regression tests
+        run: make test CXXFLAGS="-O1 -g -std=c++17 -Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined"
+
+  clang-build:
+    name: build with Clang
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Clang and ncurses
+        run: sudo apt-get update && sudo apt-get install -y clang libncursesw5-dev
+      - name: Build with Clang
+        run: make CXX=clang++ CXXFLAGS="-O2 -std=c++17 -Wall -Wextra -Wpedantic -Werror"
+
   build-strict:
     name: build (warnings as errors)
     runs-on: ubuntu-latest

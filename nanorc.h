@@ -13,9 +13,11 @@ struct Syntax {
     std::string name;
     std::regex file_re;
     bool has_file_re = false;
+    std::vector<std::regex> header_res;
     std::vector<ColorRule> rules;
 };
 
 std::vector<Syntax> load_nanorc(const std::string& path);
-const Syntax*        pick_syntax(const std::vector<Syntax>& syns,
-                                 const std::string& filename);
+const Syntax* pick_syntax(const std::vector<Syntax>& syns,
+                          const std::string& filename,
+                          const std::string& first_line = "");

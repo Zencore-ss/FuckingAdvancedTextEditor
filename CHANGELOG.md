@@ -1,5 +1,117 @@
 # Changelog
 
+## [0.6.1]
+
+### Fixes
+
+- validate persisted numeric settings (81496664)
+- load syntax from application directory (dfc0f2b3)
+- remove syntax path from user config (ee3ed471)
+- make syntax directory application-owned (50f80493)
+- release glob state when syntax path has no matches (3593db0d)
+- replace settings layout with adaptive wrapped detail panel (9ee6532a)
+- fall back from stale nanorc paths to readable syntax directories (0309ca45)
+- remove undocumented normal-mode menu aliases (a26216a0)
+- show consistent global help and settings shortcuts (b90c40b3)
+- guard help scrolling and remove terminal-dependent shortcut chords (b6d69950)
+- prevent settings text clipping on narrow terminals (6cf18f31)
+- report syntax discovery and reload failures (faefdbd8)
+- keep settings guidance inside dialog borders (28bb2444)
+- redraw terminal dialogs after resize and show menu controls (307bd536)
+- accept bare nanorc syntax names (ef3c2085)
+
+### Documentation
+
+- document application-owned syntax path (3e15377d)
+- remove obsolete nanorc path setting (950683cd)
+- remove obsolete nanorc user setting (a88874ce)
+- document application-owned syntax directory (c75dd53e)
+- align manpage keybindings with current controls (c4a74a73)
+- remove obsolete keybinding references (cf40cc49)
+- record syntax fallback regression coverage (7a6cdcdb)
+- record Termux syntax discovery evidence and settings repair (4dceba2e)
+- document nanorc fallback behavior (f5a7fa62)
+- explain syntax path validation and platform fallback (a413e266)
+- clarify global settings shortcut and help navigation (ce3ff863)
+
+### Maintenance
+
+- Version bump (24d1f53d)
+- exercise bundled syntax discovery and loading (6b5c4a0a)
+- exercise bundled syntax discovery and loading (8c934808)
+- correct config bounds fixture (ab863d9b)
+- cover config bounds and syntax ownership (b87467d7)
+- verify syntax path is not user-configurable (63ddd6fe)
+- run Termux syntax path fallback regression test (55b6c058)
+- cover stale Linux nanorc path fallback on Termux (4280e0de)
+- correct bare awk filename regex fixture (5e748e3d)
+- correct bare awk filename regex fixture (a2ecc813)
+- cover bare nanorc syntax declarations (b00ea27d)
+
+
+## [0.6.0]
+
+### Features
+
+- Merge pull request #14 from Zencore-ss/feat/settings-guidance-reconciled (6f206a5e)
+- reconcile settings guidance and build fixes (243d014b)
+- reconcile settings guidance and build fixes (ca7e16a0)
+- reconcile settings guidance and build fixes (0e374188)
+- reconcile settings guidance and build fixes (0aec3007)
+- Merge pull request #12 from Zencore-ss/feat/responsive-dialogs (ffb865dc)
+- make help and settings dialogs resize-aware (08895080)
+- detect syntax from file headers (1940c5b6)
+- parse nanorc header directives (4e2f7c7a)
+- model nanorc header matchers (9672e90d)
+
+### Fixes
+
+- use escape-preserving quoted parser for color rules (f27eb6e9)
+- preserve nanorc regex escapes when parsing quoted values (33d012e7)
+- avoid temporary reference in settings detail (891e4e0a)
+- match all nanorc headers and nano word boundaries (f08da0f0)
+- retain multiple nanorc header matchers (f61e55b1)
+- remove nanorc color parser leak (8d225685)
+- isolate invalid nanorc regex rules (1f9dab0c)
+- discover bundled syntax definitions by default (414b5551)
+
+### Documentation
+
+- record nanorc parser regression tests (a185b941)
+- record responsive dialog behavior (e754acbb)
+- record nanorc header matching fixes (8e643f92)
+- record nanorc header detection (ee84dabe)
+- record bundled syntax discovery fix (3ac5bacd)
+- add shared agent discussion notebook (f2a88fd0)
+
+### Maintenance
+
+- remove unavailable CodeQL upload job (5015f510)
+- add CodeQL C++ security analysis (871b131f)
+- reject whitespace errors in build changes (90bb7c4f)
+- add sanitizer tests and clang build (73daafb3)
+- run strict analysis on development and main (a315b53c)
+- scope build checks to integration and release branches (55b2b819)
+- leave changelog management to SemVer Forge (724fe500)
+- use a whole-word Python shebang fixture (5d10e380)
+- correct nanorc regex fixtures (cd98b409)
+- cover nanorc header matching and regex isolation (b5723689)
+- add nanorc parser test target (10f12fa6)
+- bumped version and testigg new build artifact. (8270d554)
+
+
+## Unreleased
+
+### Added
+
+- add a `make test` target covering nanorc header matching, multiple header directives, filename priority, and invalid-regex isolation
+- parse multiple nanorc `header` matchers per syntax and recognize nano word-boundary escapes in regex patterns
+- detect syntax from the first line of a file
+
+### Fixed
+
+- discover bundled syntax definitions from the build-configured Navi syntax directory by default
+
 ## [0.5.0]
 
 ### Features

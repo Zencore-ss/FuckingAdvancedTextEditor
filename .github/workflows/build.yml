@@ -1,14 +1,21 @@
 name: build
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [ "main", "development" ]
+  pull_request:
+    branches: [ "main", "development" ]
 
 jobs:
   build:
+    name: build and install smoke test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install ncurses
         run: sudo apt-get update && sudo apt-get install -y libncursesw5-dev groff
+      - name: Check patch whitespace
+        run: git diff --check
       - name: Build
         run: make
       - name: Check man page renders

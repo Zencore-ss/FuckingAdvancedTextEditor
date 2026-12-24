@@ -2,7 +2,7 @@
 
 This file defines the operating rules for any AI agent, coding assistant, automation, or human contributor working in this repository.
 
-The short version: **do the requested work, preserve the project, respect the SemVer Forge versioning boundary, keep the docs honest, and do not rewrite the universe because someone asked for one function.**
+The short version: **do the requested work, preserve the project, respect the SemVer Forge versioning boundary, keep the docs honest, and do not rewrite the universe because someone asked for one function, amd read the AGENT-NOTEBOOK.md.**
 
 ## 1. Prime Directive
 
@@ -16,7 +16,7 @@ Do not treat a narrow request as permission to redesign unrelated systems.
 
 - **nano's half:** modeless insert-by-default, visible shortcut footer, Ctrl-S save, Ctrl-X exit, Ctrl-K / Ctrl-U line cut/paste, nanorc-compatible syntax highlighting.
 - **vi's half:** Esc drops into Normal mode with hjkl motions, w/b word movement, gg/G file jumps, dd/yy/p line operations, x delete, :wq.
-- **Targets:** Termux, konsole, xterm, and desktop Linux. Works out of the box after `make` — no external config files, no nano install required.
+- **Targets:** Termux, konsole, xterm, and desktop Linux. Works out of the box after `make` — no external config files, no nano installrequired.
 - **Provenance:** the `syntax/` directory contains `.nanorc` files copied verbatim from GNU nano (GPL-3.0). The whole repository is GPL-3.0 as a consequence.
 
 Project-specific goals and architecture are documented in the repository itself; `navi-prompt.txt` is the original design and handoff specification. Where `navi-prompt.txt` and the actual code disagree, the code is the source of truth for what the editor currently does, and the task decides which one to update.
@@ -57,7 +57,7 @@ The `.nanorc` files under `syntax/` (including `syntax/extra/`) are copied verba
 - Do not remove the GPL-3.0 license obligations that come with them. `LICENSE` must stay GPL-3.0 as long as these files are bundled.
 - If `syntax/` files are ever refreshed from upstream nano, that refresh must be its own focused change, clearly described as such in the commit message.
 
-## 6. Versioning: SemVer Forge Ownership
+## 6. Versioning: SemVer Forge Ownership (cli cmd [svf next])
 
 The presence of the configuration file named `.semver-forge.toml` at the repository root indicates that versioning is owned by an external version control management system, built and operated by the repository owner. **Versioning is not to be touched if that file is present.**
 
@@ -72,9 +72,9 @@ Commit messages still matter to versioning: SemVer Forge derives bumps from conv
 
 If `.semver-forge.toml` is ever absent from the repository root, this restriction is lifted and normal Semantic Versioning practice applies (PATCH for compatible fixes, MINOR for backward-compatible functionality, MAJOR for incompatible changes).
 
-## 7. Changelog
+## 7. Changelog: Semver Forge Ownership (cli cmd [svf next] or [svf changelog])
 
-There is no `CHANGELOG.md` at present. If one is introduced, every version-relevant change must append an entry to it (Keep a Changelog categories: Added, Changed, Deprecated, Removed, Fixed, Security; newest at top; never rewrite historical entries). Until then, let commit messages carry the change history.
+The`CHANGELOG.md` is currently included in the scope of the semver forge version control ownership. the same rules from section **6 Versioning** apply to the changelog, it uses the commit history from the prrvious run till the present run and adds the commit messages to the chsngr log. this is why commit messages matter more then just for versioning they define the change log. as the above section declares the change log should never be manually edited without explicit authorization from the repository owner or the external version Control Management system maintainer 
 
 ## 8. Documentation Must Stay Current
 
