@@ -1,5 +1,5 @@
 #!/bin/sh
-# build.sh - version, build, and install navi from the current checkout.
+# build.sh - version, build, and install fate from the current checkout.
 # Assumes the repository is already fresh and up to date: no clone, no pull.
 #
 # 1. If SemVer Forge (svf) is on PATH, bump the version with `svf next --yes`.
@@ -28,4 +28,4 @@ else
     make install || exit 1
 fi
 
-echo "==> done: navi installed${PREFIX:+ to $PREFIX}"
+echo "==> done: fate installed${PREFIX:+ to $PREFIX}"

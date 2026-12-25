@@ -14,7 +14,7 @@ static bool expect(bool condition, const char* description) {
 }
 
 int main() {
-    char path[] = "/tmp/navi-nanorc-test-XXXXXX";
+    char path[] = "/tmp/fate-nanorc-test-XXXXXX";
     int fd = mkstemp(path);
     if (fd < 0) {
         std::cerr << "FAIL: could not create temporary nanorc file\n";
@@ -82,7 +82,7 @@ int main() {
                  "an invalid color regex does not discard valid color rules");
 
     glob_t bundled{};
-    const int glob_result = glob("syntax/*.nanorc", 0, nullptr, &bundled);
+    const int glob_result = glob("nano/syntax/*.nanorc", 0, nullptr, &bundled);
     ok &= expect(glob_result == 0 && bundled.gl_pathc >= 20,
                  "bundled syntax files are discoverable");
     std::vector<Syntax> bundled_syntaxes;

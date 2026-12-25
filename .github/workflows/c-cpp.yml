@@ -54,7 +54,7 @@ jobs:
           --suppress='syntaxError:/usr/include/*'
           --error-exitcode=1
           -I/usr/include/ncursesw
-          navi.cpp palette.cpp nanorc.cpp buffer.cpp config.cpp render.cpp
+          src/fate.cpp src/palette.cpp src/nanorc.cpp src/buffer.cpp src/config.cpp src/render.cpp
 
   clang-tidy:
     name: clang-tidy (static analysis)
@@ -70,7 +70,7 @@ jobs:
           clang-tidy -p .
           --checks='-*,-clang-diagnostic-*,clang-analyzer-*,bugprone-use-after-move,bugprone-dangling-*'
           --warnings-as-errors='clang-analyzer-*,bugprone-*'
-          navi.cpp palette.cpp nanorc.cpp buffer.cpp config.cpp render.cpp
+          src/fate.cpp src/palette.cpp src/nanorc.cpp src/buffer.cpp src/config.cpp src/render.cpp
 
   shellcheck:
     name: shellcheck (build.sh)

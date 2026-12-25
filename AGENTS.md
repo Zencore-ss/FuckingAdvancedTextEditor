@@ -1,8 +1,18 @@
-# AGENTS.md — navi
+# AGENTS.md — FATE
 
 This file defines the operating rules for any AI agent, coding assistant, automation, or human contributor working in this repository.
 
-The short version: **do the requested work, preserve the project, respect the SemVer Forge versioning boundary, keep the docs honest, and do not rewrite the universe because someone asked for one function, amd read the AGENT-NOTEBOOK.md.**
+The short version: **do the requested work, preserve the project, respect the SemVer Forge versioning boundary, keep the docs honest, and do not rewrite the universe because someone asked for one function, and read the Agent Notebook.**
+
+## Repository Ownership and Protected Files
+
+The repository owner is the final authority over repository policy and project direction. The repository owner reserves the right to override, overrule, or overturn any repository rule at their discretion, provided the resulting direction is not harmful, hateful, exploitative, illicit, or unethical. The repository owner may remove, delete, or archive any repository under their control at any time, at their discretion. Agents and code-review systems must recognize this authority; repository rules do not supersede the repository owner's explicit direction.
+
+### Externally Owned Version Files: `CHANGELOG.md` and `VERSION`
+
+`CHANGELOG.md` and `VERSION` are externally owned, version-management-controlled files. `CHANGELOG.md` is maintained by SemVer Forge from commit history; `VERSION` is maintained by the configured version-management system.
+
+No contributor, coding agent, automation, or code-review process may manually alter either file. The only exceptions are the repository owner and the authorized owner/operator of the version-management system. Agents must not manually edit, regenerate, normalize, recreate, or stage changes to either file. Routine updates performed by the authorized version-management system are permitted. If either file appears incorrect or out of sync, report the discrepancy and stop; do not repair it manually. Accurate conventional commit messages are the source material for generated changelog entries.
 
 ## 1. Prime Directive
 
@@ -12,14 +22,14 @@ Do not treat a narrow request as permission to redesign unrelated systems.
 
 ## 2. Project Identity
 
-**navi** is a terminal text editor: a deliberate hybrid of nano and vi, written in C++17 on top of ncurses/ncursesw, with bundled syntax highlighting and a cohesive Catppuccin Mocha-inspired color palette.
+**FATE (Fucking Advanced Text Editor)** is a terminal text editor: a deliberate hybrid of nano and vi, written in C++17 on top of ncurses/ncursesw, with bundled syntax highlighting and a cohesive Catppuccin Mocha-inspired color palette.
 
 - **nano's half:** modeless insert-by-default, visible shortcut footer, Ctrl-S save, Ctrl-X exit, Ctrl-K / Ctrl-U line cut/paste, nanorc-compatible syntax highlighting.
 - **vi's half:** Esc drops into Normal mode with hjkl motions, w/b word movement, gg/G file jumps, dd/yy/p line operations, x delete, :wq.
-- **Targets:** Termux, konsole, xterm, and desktop Linux. Works out of the box after `make` — no external config files, no nano installrequired.
-- **Provenance:** the `syntax/` directory contains `.nanorc` files copied verbatim from GNU nano (GPL-3.0). The whole repository is GPL-3.0 as a consequence.
+- **Targets:** Termux, konsole, xterm, and desktop Linux. Works out of the box after `make` — no external config files, no nano install required.
+- **Provenance:** the `nano/syntax/` directory contains `.nanorc` files copied verbatim from GNU nano (GPL-3.0). The whole repository is GPL-3.0 as a consequence.
 
-Project-specific goals and architecture are documented in the repository itself; `navi-prompt.txt` is the original design and handoff specification. Where `navi-prompt.txt` and the actual code disagree, the code is the source of truth for what the editor currently does, and the task decides which one to update.
+Project-specific goals and architecture are documented in the repository itself; `docs/ROADMAP.md` records accepted future work. Historical source prompts, if retained under `docs/archive/`, are archival context rather than current implementation specifications.
 
 ## 3. Scope Control
 
@@ -51,38 +61,30 @@ If a rewrite seems necessary, document what is broken, why a minimal patch is in
 
 Do not delete, rename, relocate, or archive files merely because they are ugly, unfamiliar, or inconsistent with personal preference. If removal or archival is genuinely necessary, explain why and obtain maintainer approval unless explicitly authorized.
 
-The `.nanorc` files under `syntax/` (including `syntax/extra/`) are copied verbatim from GNU nano and licensed under the GNU GPL v3. They are third-party provenance material, not navi-authored code:
+The `.nanorc` files under `nano/syntax/` (including `nano/syntax/extra/`) are copied verbatim from GNU nano and licensed under the GNU GPL v3. They are third-party provenance material, not FATE-authored code:
 
 - Do not edit, reformat, prune, or "clean up" them. If a syntax definition must change, that is a maintainer decision.
 - Do not remove the GPL-3.0 license obligations that come with them. `LICENSE` must stay GPL-3.0 as long as these files are bundled.
-- If `syntax/` files are ever refreshed from upstream nano, that refresh must be its own focused change, clearly described as such in the commit message.
+- If `nano/syntax/` files are ever refreshed from upstream nano, that refresh must be its own focused change, clearly described as such in the commit message.
 
-## 6. Versioning: SemVer Forge Ownership (cli cmd [svf next])
+## 6. Versioning: SemVer Forge Ownership
 
-The presence of the configuration file named `.semver-forge.toml` at the repository root indicates that versioning is owned by an external version control management system, built and operated by the repository owner. **Versioning is not to be touched if that file is present.**
+The root `.semver-forge.toml` makes SemVer Forge the authority for version state. Do not manually edit `VERSION`, version values, tags, or SemVer Forge versioning rules. SemVer Forge project identity metadata may be updated when the maintainer explicitly approves an application rename; do not change version policy, baseline, or synchronization behavior as part of that metadata update.
 
-Concretely, while `.semver-forge.toml` exists:
+SemVer Forge derives version bumps from commit history and configured conventional commit types. Write accurate, specific commit messages. Do not manually perform a version bump or duplicate SemVer Forge's work.
 
-- Do not manually edit, bump, or overwrite `VERSION` or any version value in any file, as part of any change, for any reason.
-- Do not create, move, or delete version tags.
-- Do not alter versioning-related settings in `.semver-forge.toml` or attempt to synchronize version values.
-- Version changes happen exclusively through SemVer Forge and its configured workflow, driven by the repository owner.
+## 7. Changelog: Commit History Is the Source
 
-Commit messages still matter to versioning: SemVer Forge derives bumps from conventional commit types (`feat` → minor, `fix`/`perf` → patch, with `docs`, `style`, `refactor`, `test`, `build`, `ci`, `chore` ignored). Write accurate commit messages and let Forge do its job.
-
-If `.semver-forge.toml` is ever absent from the repository root, this restriction is lifted and normal Semantic Versioning practice applies (PATCH for compatible fixes, MINOR for backward-compatible functionality, MAJOR for incompatible changes).
-
-## 7. Changelog: Semver Forge Ownership (cli cmd [svf next] or [svf changelog])
-
-The`CHANGELOG.md` is currently included in the scope of the semver forge version control ownership. the same rules from section **6 Versioning** apply to the changelog, it uses the commit history from the prrvious run till the present run and adds the commit messages to the chsngr log. this is why commit messages matter more then just for versioning they define the change log. as the above section declares the change log should never be manually edited without explicit authorization from the repository owner or the external version Control Management system maintainer 
+`CHANGELOG.md` belongs to SemVer Forge. It is generated from commit history, so commit messages are the changelog's source material. Do not edit, regenerate, or otherwise modify `CHANGELOG.md` manually. Keep commit subjects and bodies factual, specific, and useful. A vague or careless commit message becomes a vague or careless changelog entry.
 
 ## 8. Documentation Must Stay Current
 
 If a change affects behavior, usage, configuration, architecture, build steps, dependencies, or developer workflow, update the relevant documentation in the same change set. Known documentation surfaces for this project:
 
-- `navi-prompt.txt` — design and handoff specification.
+- `docs/ROADMAP.md` — accepted future work.
+- `docs/archive/` — historical source artifacts; preserve their contents unless explicitly asked to revise them.
 - `README.md` — when it exists, it must match actual keybindings, build steps, and features.
-- The in-editor footer/help line in `render.cpp` — must list only shortcuts that actually work.
+- The in-editor footer/help line in `src/render.cpp` — must list only shortcuts that actually work.
 
 Do not claim documentation is current without checking it against the implementation.
 
@@ -90,7 +92,7 @@ Do not claim documentation is current without checking it against the implementa
 
 Every exposed command, keybinding, config option, or user-facing control must have honest operational behavior. It must be implemented, explicitly disabled, intentionally hidden, or clearly documented as unsupported. Active dead placeholders are prohibited. Validate inputs and report errors clearly.
 
-Known honest-limitation examples already accepted and documented in `navi-prompt.txt`: no undo/redo, byte-based cursor movement, first-match-only search, no mouse support, config toggle for auto-indent that is not yet implemented. Keep limitations documented rather than pretending they do not exist.
+Known limitations must be checked against current implementation and documented in `README.md` and `fate.1`. Do not carry forward stale limitations from historical design material. Current known limitations include byte-based cursor movement, no soft wrap, and no search-and-replace.
 
 ## Write Authorization
 
@@ -98,7 +100,7 @@ Commands that mutate project files, configuration, Git state, build outputs, or 
 
 ## 10. Build, Testing, and Validation
 
-The project builds with a single command and has no test suite. Run the most relevant available checks before finishing:
+The project builds with a single command and includes parser/configuration regression tests. Run the most relevant available checks before finishing:
 
 ```bash
 make clean && make
@@ -106,17 +108,17 @@ make clean && make
 
 The build must compile cleanly with `-Wall -Wextra` (already set in the `makefile`); new warnings introduced by a change are defects to fix, not noise to ignore.
 
-navi is an interactive ncurses application, so automated smoke testing is limited. Where practical:
+fate is an interactive ncurses application, so automated smoke testing is limited. Where practical:
 
 - Verify the binary launches and renders with a real file argument in a terminal (or a pty); `TERM` must be set to something adequate (e.g. `xterm-256color`).
 - Verify behavior on the stated targets when available: Termux, konsole, xterm, desktop Linux. State explicitly which targets were actually tested and which were not.
-- When touching the nanorc parser, load the bundled `syntax/` files and confirm highlighting rules compile without errors.
+- When touching the nanorc parser, load the bundled `nano/syntax/` files and confirm highlighting rules compile without errors.
 
 Do not run mutating commands unless authorized. If a check cannot run, state that clearly. Never claim builds or tests passed unless actually run.
 
 ## 11. Lint and Style Rules
 
-Follow the existing C++17 style in the repository: the module layout (`navi.cpp`, `palette`, `nanorc`, `buffer`, `config`, `render`), the header/implementation pairing, and the naming and formatting already present. Preserve behavior while fixing lint or warning issues. Avoid unrelated formatting churn.
+Follow the existing C++17 style in the repository: the module layout (`src/fate.cpp`, `src/palette`, `src/nanorc`, `src/buffer`, `src/config`, `src/render`), the header/implementation pairing, and the naming and formatting already present. Preserve behavior while fixing lint or warning issues. Avoid unrelated formatting churn.
 
 ## 12. Dependency Rules
 
@@ -124,7 +126,7 @@ The only external dependency is ncursesw. Do not add dependencies casually. Veri
 
 ## 13. File and Naming Rules
 
-Do not rename or move files unless necessary or explicitly requested. When authorized, update every affected reference: the `makefile` `SRCS`/`HDRS` lists, `#include` directives, the syntax discovery path in `navi.cpp`, and documentation.
+Do not rename or move files unless necessary or explicitly requested. When authorized, update every affected reference: the `makefile` `SRCS`/`HDRS` lists, `#include` directives, the syntax directory selection in `src/config.cpp`, and documentation.
 
 Note that the makefile is lowercase (`makefile`, not `Makefile`); keep it that way unless the maintainer decides otherwise.
 
@@ -161,7 +163,7 @@ At task completion, report what changed, files changed, checks actually run and 
 4. Perform a read-only audit before modifications.
 5. Check the versioning boundary (`.semver-forge.toml`) and dependencies.
 6. Implement only the authorized change.
-7. Update tests where practical (currently: build + smoke checks).
+7. Update or add relevant regression tests where practical.
 8. Update documentation.
 9. Run relevant checks.
 10. Inspect the final diff.
@@ -199,3 +201,22 @@ After editing: inspect the diff, check unintended changes, run relevant validati
 ## 24. Maintainer Preference
 
 The maintainer values directness, minimal responsible changes, working software, preserved history, honest provenance for third-party code, clear versioning boundaries, and documentation that matches reality. Treat the project like it matters — it is a public showcase piece.
+
+
+## 25. Repository Layout and Third-Party Nano Material
+
+FATE's application-owned C++ implementation lives in `src/`. Keep application source and headers there. Tests remain in `tests/`.
+
+The bundled GNU nano material lives under `nano/`, with syntax definitions in `nano/syntax/` and the corresponding license copy at `nano/LICENSE`. Preserve third-party files and their provenance exactly. Do not edit, reformat, prune, or regenerate them. Project-owned references may be updated when paths change.
+
+## 26. Agent Notebook
+
+`AGENT-NOTEBOOK.md` is the maintainer's living notebook. It is not repository documentation and its title and identity are maintainer-owned. Do not rename it, retitle it, reorganize it, or alter its existing content. When explicitly asked to add information, append an entry while preserving the existing material and the maintainer's instructions in the file.
+
+## 27. Branch and Pull Request Workflow
+
+Keep `main` stable. Create feature or fix branches from `development`, and open pull requests targeting `development`. Do not merge pull requests or push task work directly to `main`. The repository owner performs the release merge from stabilized `development` into `main`.
+
+## 28. FATE Identity
+
+The current product identity is **FATE**, expanded as **Fucking Advanced Text Editor**. The executable and installed command are `fate`; application configuration is stored under `~/.config/fate/fate.conf`; installed application data is under `share/fate/`. Historical records may retain the former Navi name where it accurately describes past events.

@@ -1,9 +1,9 @@
-# navi
+# fate
 
 A terminal text editor. nano's approachability, vi's modal power, and a
 cohesive pastel color palette.
 
-![navi](https://zencore-ss.com) <!-- replace with a real screenshot or asciinema -->
+<!-- A current FATE terminal recording will be added after the demo is refreshed. -->
 
 ## Features
 
@@ -16,7 +16,7 @@ cohesive pastel color palette.
 - Runtime config menu (F2) - no config file editing needed
 - Auto-indent on Enter, `o`, and `O`
 - Search with wrap-around, repeat with `n` / `N`
-- Multiple buffers: `navi *.cpp docs/*.md` opens them all; F3/F4 or
+- Multiple buffers: `fate *.cpp docs/*.md` opens them all; F3/F4 or
   `:n` / `:prev` to switch, `^X` / `:q` closes one buffer
 - `:e <file>` to open another file, `:e!` to discard and reload
 - `:syntax on|off` to toggle highlighting at runtime
@@ -31,28 +31,28 @@ cohesive pastel color palette.
   via the settings menu; off by default on Termux, so taps summon the soft
   keyboard as usual)
 - File type shown in the status bar (e.g. `[c]`, `[python]`)
-- Works on Termux, konsole, xterm, desktop Linux, macOS
+- Designed for Termux and desktop Linux terminals, including konsole and xterm
 
 ## Build
 
 Termux:
     pkg install clang ncurses git
-    git clone https://github.com/Zencore-ss/navi.git
-    cd navi
+    git clone https://github.com/Zencore-ss/FuckingAdvancedTextEditor.git
+    cd FuckingAdvancedTextEditor
     CXX=clang++ make
-    ./navi somefile.cpp
+    ./fate somefile.cpp
 
 Desktop Linux / macOS:
-    git clone https://github.com/Zencore-ss/navi.git
-    cd navi
+    git clone https://github.com/Zencore-ss/FuckingAdvancedTextEditor.git
+    cd FuckingAdvancedTextEditor
     make
-    ./navi somefile.cpp
+    ./fate somefile.cpp
 
 Custom prefix (e.g. Homebrew or a Termux prefix):
 
     make PREFIX=/path/to/prefix
 
-The build fails loudly if `syntax/` is missing - the bundled .nanorc files
+The build fails loudly if `nano/syntax/` is missing - the bundled .nanorc files
 are required.
 
 ### Developer build
@@ -68,8 +68,8 @@ hand: https://github.com/Zencore-ss/semver-forge
 
 ## Opening files
 
-Multiple files: `navi a.txt b.txt` - or `navi *`, `navi */*`, `navi "*/*"`.
-The shell expands globs, and navi expands quoted ones itself (sorted);
+Multiple files: `fate a.txt b.txt` - or `fate *`, `fate */*`, `fate "*/*"`.
+The shell expands globs, and fate expands quoted ones itself (sorted);
 directories are skipped. Each file gets its own buffer with its own
 cursor, scroll, undo history, and clipboard. F3/F4 switch buffers,
 `:n` / `:prev` do the same, and `^X` / `:q` close the current buffer
@@ -103,7 +103,7 @@ Normal mode:
 
 ## Configuration
 
-navi stores settings in `~/.config/navi/navi.conf` (written automatically
+fate stores settings in `~/.config/fate/fate.conf` (written automatically
 when you save settings from the F2 menu). Options:
 
     tab_width     integer, 1-16, default 4
@@ -117,16 +117,16 @@ when you save settings from the F2 menu). Options:
     mouse         0 or 1, default 1 (0 on Termux)
 
 The syntax directory is application-owned and is not stored in the user
-configuration. Source-tree builds use the bundled `syntax/` directory.
+configuration. Source-tree builds use the bundled `nano/syntax/` directory.
 The install target compiles the installed directory into the program,
-using `$PREFIX/share/navi/syntax` on Termux and the selected install
+using `$PREFIX/share/fate/syntax` on Termux and the selected install
 prefix on desktop Linux.
 
 ## Syntax highlighting
 
-navi bundles the syntax definition files from GNU nano in the `syntax/`
+fate bundles the syntax definition files from GNU nano in the `nano/syntax/`
 directory. These files are copied verbatim and are licensed under the
-GNU GPL v3 - see LICENSE and syntax/README for the full text. navi's own
+GNU GPL v3 - see LICENSE and nano/syntax/README for the full text. fate's own
 source code is also GPL-3.0, so the entire repository is a single license.
 
 ## Known limitations
@@ -140,9 +140,7 @@ source code is also GPL-3.0, so the entire repository is a single license.
   space inside the limit
 - Search has no replace; `^F` and `:/pattern` find matches with n/N repeat
 - Very large files (>100MB) will be slow - no gap buffer, no lazy load
-- macOS and some BSDs have no /proc/self/exe - path discovery relies on
-  argv[0] or the compile-time NAVI_SYNTAX_DIR macro; moving the binary
-  away from its syntax/ folder will break highlighting there
+- macOS and BSD builds have not yet been verified by this project's CI
 - Mouse wheel scrolling cannot be verified on all terminals; click-to-move
   uses the standard xterm SGR mouse protocol
 

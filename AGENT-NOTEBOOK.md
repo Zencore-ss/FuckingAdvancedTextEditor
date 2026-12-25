@@ -1,4 +1,5 @@
-# Navi Agent Notebook
+# Agent Notebook
+# **leave this name the fuck alone**
 
 > Shared, version-controlled working notebook for human and LLM contributors.
 > This file records discussions, observations, hypotheses, experiments, and context.
@@ -170,3 +171,45 @@ The maintainer's shorthand for the name and direction:
 - **Model:** GPT-6
 - **Sign-off scope:** This entry records the discussion and observations above. It does not
   approve implementation decisions or claim that the open technical questions are resolved.
+
+
+---
+
+## 2026-12-18: FATE identity and repository layout decision
+
+- **Machine timestamp:** 2026-12-18T19:45:00-06:00
+- **Human timestamp:** December 18, 2026, 7:45 PM CST
+- **Subject:** Rename Navi to FATE and separate application code from GNU nano assets
+- **Record type:** Maintainer decision / approved implementation scope
+
+### Context
+
+The former application name, Navi, conflicts with an existing Termux command/package identity. The maintainer selected **FATE**, expanded exactly as **Fucking Advanced Text Editor**. This is a real application identity migration, not a cosmetic repository title change.
+
+### Decisions
+
+- Rename the application identity and executable command to `fate`.
+- Move application-owned C++ source and headers into `src/`.
+- Move the bundled GNU nano syntax collection into `nano/syntax/`.
+- Include a copy of the applicable GNU nano license in `nano/LICENSE`, while retaining the repository-root license.
+- Preserve all GNU nano syntax files verbatim.
+- Update build, install, test, configuration, documentation, and CI references.
+- Fix the build rule so command-line `CXXFLAGS` cannot suppress the project-owned syntax-directory define.
+- Improve footer contrast.
+- Keep `CHANGELOG.md` exclusively under SemVer Forge ownership. Commit messages are its source material; write accurate conventional commit messages and do not edit it manually.
+- Preserve historical notebook entries. This entry is an addition, not a replacement.
+- Work from a feature branch based on `development`; PRs target `development`. The maintainer performs the release merge into `main`.
+
+### Uncertainties
+
+- The exact upstream revision of the GNU nano syntax collection has not yet been identified. Do not invent one.
+- The existing terminal recording depicts the former Navi identity and must not be presented as a current FATE demo without refresh.
+
+### Divergence guardrails
+
+Do not alter third-party nano syntax content, manually modify `CHANGELOG.md` or version files, rewrite historical notebook entries, or merge into `main`.
+
+### Model sign-off
+
+- **Model:** GPT-6
+- **Sign-off scope:** Records the maintainer's approved direction and scope. It does not claim that the migration or validation is complete.
