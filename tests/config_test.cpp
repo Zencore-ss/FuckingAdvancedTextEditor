@@ -17,11 +17,13 @@ int main() {
 
     const std::filesystem::path root(temp_root);
     const std::filesystem::path home = root / "home";
+    const std::filesystem::path spoofed_home = root / "spoofed-home";
     const std::filesystem::path prefix =
         root / "data" / "data" / "com.termux" / "files" / "usr";
     const std::filesystem::path syntax_dir =
         prefix / "share" / "fate" / "syntax";
     std::filesystem::create_directories(home / ".config" / "fate");
+    std::filesystem::create_directories(spoofed_home / ".config" / "fate");
     std::filesystem::create_directories(syntax_dir);
 
     {
@@ -32,15 +34,22 @@ int main() {
         config << "line_numbers 0\n";
         config << "syntax_on 1\n";
     }
+    {
+        std::ofstream config(spoofed_home / ".config" / "fate" / "fate.conf");
+        config << "tab_width 2\n";
+    }
 
-    setenv("HOME", home.c_str(), 1);
+    setenv("HOME", spoofed_home.c_str(), 1);
     setenv("PREFIX", prefix.c_str(), 1);
 
-    Config cfg = load_config();
-    const std::string expected =
-        (syntax_dir / "*.nanorc").string();
-
     bool ok = true;
+    const std::string account_home = config_home_directory();
+    ok &= !account_home.empty();
+    ok &= account_home != spoofed_home.string();
+
+    Config cfg = load_config_from_home(home.string());
+    const std::string expected = (syntax_dir / "*.nanorc").string();
+
     ok &= cfg.tab_width == 8;
     ok &= !cfg.line_numbers;
     ok &= cfg.syntax_on;
@@ -48,7 +57,7 @@ int main() {
     ok &= default_nanorc_path() == expected;
 
     cfg.syntax_name = "shell";
-    ok &= save_config(cfg);
+    ok &= save_config_to_home(cfg, home.string());
 
     std::ifstream saved(home / ".config" / "fate" / "fate.conf");
     std::ostringstream contents;
@@ -63,12 +72,16 @@ int main() {
         config << "tab_width 0\n";
         config << "text_width 900\n";
     }
-    const Config bounded = load_config();
+    const Config bounded = load_config_from_home(home.string());
     ok &= bounded.tab_width == 1;
     ok &= bounded.text_width == 512;
 
+    ok &= !save_config_to_home(cfg, "");
+    ok &= !save_config_to_home(cfg, "relative-home");
+
     if (!ok) {
-        std::cerr << "config load/save or application syntax path test failed\n"
+        std::cerr << "config load/save, account-home resolution, or syntax path test failed\n"
+                  << "account home: " << account_home << "\n"
                   << "expected syntax path: " << expected << "\n"
                   << "actual syntax path:   " << default_nanorc_path() << "\n"
                   << "saved config:\n" << saved_text;

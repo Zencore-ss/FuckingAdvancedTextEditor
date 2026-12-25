@@ -5,6 +5,34 @@
 #include <cstring>
 #include <sys/stat.h>
 #include <algorithm>
+#include <pwd.h>
+#include <unistd.h>
+#include <vector>
+#include <cerrno>
+
+std::string config_home_directory() {
+    long suggested = sysconf(_SC_GETPW_R_SIZE_MAX);
+    size_t size = suggested > 0 ? static_cast<size_t>(suggested) : 16384;
+    constexpr size_t max_size = 1024 * 1024;
+
+    while (size <= max_size) {
+        std::vector<char> buffer(size);
+        struct passwd entry {};
+        struct passwd* result = nullptr;
+        const int status = getpwuid_r(getuid(), &entry, buffer.data(),
+                                      buffer.size(), &result);
+        if (status == ERANGE) {
+            size *= 2;
+            continue;
+        }
+        if (status != 0 || !result || !entry.pw_dir ||
+            entry.pw_dir[0] != '/') {
+            return {};
+        }
+        return entry.pw_dir;
+    }
+    return {};
+}
 
 std::string default_nanorc_path() {
 #ifdef FATE_SYNTAX_DIR
@@ -17,14 +45,11 @@ std::string default_nanorc_path() {
 #endif
 }
 
-Config load_config() {
+Config load_config_from_home(const std::string& home) {
     Config c;
-    const char* prefix = getenv("PREFIX");
-    if (prefix && std::strstr(prefix, "com.termux")) c.mouse = false;
-    const char* home = getenv("HOME");
-    if (!home) return c;
+    if (home.empty() || home[0] != '/') return c;
 
-    std::ifstream f(std::string(home) + "/.config/fate/fate.conf");
+    std::ifstream f(home + "/.config/fate/fate.conf");
     if (!f) return c;
 
     std::string line;
@@ -47,11 +72,22 @@ Config load_config() {
     return c;
 }
 
-bool save_config(const Config& c) {
-    const char* home = getenv("HOME");
-    if (!home) return false;
+Config load_config() {
+    Config c;
+    const char* prefix = getenv("PREFIX");
+    if (prefix && std::strstr(prefix, "com.termux")) c.mouse = false;
+    const std::string home = config_home_directory();
+    if (home.empty()) return c;
 
-    const std::string config_dir = std::string(home) + "/.config";
+    Config loaded = load_config_from_home(home);
+    loaded.mouse = loaded.mouse && c.mouse;
+    return loaded;
+}
+
+bool save_config_to_home(const Config& c, const std::string& home) {
+    if (home.empty() || home[0] != '/') return false;
+
+    const std::string config_dir = home + "/.config";
     const std::string dir = config_dir + "/fate";
     mkdir(config_dir.c_str(), 0755);
     mkdir(dir.c_str(), 0755);
@@ -70,4 +106,8 @@ bool save_config(const Config& c) {
     f << "mouse "        << c.mouse        << "\n";
     f.flush();
     return static_cast<bool>(f);
+}
+
+bool save_config(const Config& c) {
+    return save_config_to_home(c, config_home_directory());
 }
