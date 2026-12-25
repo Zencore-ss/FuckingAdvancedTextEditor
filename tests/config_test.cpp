@@ -33,6 +33,7 @@ int main() {
         config << "text_width 120\n";
         config << "line_numbers 0\n";
         config << "syntax_on 1\n";
+        config << "mouse 1\n";
     }
     {
         std::ofstream config(spoofed_home / ".config" / "fate" / "fate.conf");
@@ -47,13 +48,14 @@ int main() {
     ok &= !account_home.empty();
     ok &= account_home != spoofed_home.string();
 
-    Config cfg = load_config_from_home(home.string());
+    Config cfg = load_config_from_home(home.string(), false);
     const std::string expected = (syntax_dir / "*.nanorc").string();
 
     ok &= cfg.tab_width == 8;
     ok &= !cfg.line_numbers;
     ok &= cfg.syntax_on;
     ok &= cfg.text_width == 120;
+    ok &= cfg.mouse;
     ok &= default_nanorc_path() == expected;
 
     cfg.syntax_name = "shell";
@@ -69,6 +71,21 @@ int main() {
 
     {
         std::ofstream config(home / ".config" / "fate" / "fate.conf");
+        config << "tab_width 6\n";
+    }
+    const Config termux_default = load_config_from_home(home.string(), false);
+    ok &= !termux_default.mouse;
+
+    {
+        std::ofstream config(home / ".config" / "fate" / "fate.conf");
+        config << "tab_width 6\n";
+        config << "mouse 0\n";
+    }
+    const Config saved_disabled = load_config_from_home(home.string(), false);
+    ok &= !saved_disabled.mouse;
+
+    {
+        std::ofstream config(home / ".config" / "fate" / "fate.conf");
         config << "tab_width 0\n";
         config << "text_width 900\n";
     }
@@ -80,7 +97,7 @@ int main() {
     ok &= !save_config_to_home(cfg, "relative-home");
 
     if (!ok) {
-        std::cerr << "config load/save, account-home resolution, or syntax path test failed\n"
+        std::cerr << "config load/save, account-home resolution, mouse default, or syntax path test failed\n"
                   << "account home: " << account_home << "\n"
                   << "expected syntax path: " << expected << "\n"
                   << "actual syntax path:   " << default_nanorc_path() << "\n"

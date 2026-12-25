@@ -45,8 +45,9 @@ std::string default_nanorc_path() {
 #endif
 }
 
-Config load_config_from_home(const std::string& home) {
+Config load_config_from_home(const std::string& home, bool default_mouse) {
     Config c;
+    c.mouse = default_mouse;
     if (home.empty() || home[0] != '/') return c;
 
     std::ifstream f(home + "/.config/fate/fate.conf");
@@ -73,15 +74,15 @@ Config load_config_from_home(const std::string& home) {
 }
 
 Config load_config() {
-    Config c;
     const char* prefix = getenv("PREFIX");
-    if (prefix && std::strstr(prefix, "com.termux")) c.mouse = false;
+    const bool termux = prefix && std::strstr(prefix, "com.termux");
     const std::string home = config_home_directory();
-    if (home.empty()) return c;
-
-    Config loaded = load_config_from_home(home);
-    loaded.mouse = loaded.mouse && c.mouse;
-    return loaded;
+    if (home.empty()) {
+        Config defaults;
+        defaults.mouse = !termux;
+        return defaults;
+    }
+    return load_config_from_home(home, !termux);
 }
 
 bool save_config_to_home(const Config& c, const std::string& home) {

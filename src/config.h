@@ -16,6 +16,6 @@ struct Config {
 Config      load_config();
 bool        save_config(const Config& cfg);
 std::string config_home_directory();
-Config      load_config_from_home(const std::string& home);
+Config      load_config_from_home(const std::string& home, bool default_mouse = true);
 bool        save_config_to_home(const Config& cfg, const std::string& home);
 std::string default_nanorc_path();
