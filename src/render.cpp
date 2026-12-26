@@ -134,7 +134,9 @@ void render_draw(const Buffer& buf, const Config& cfg,
 
     // ── Status bar ─────────────────────────────────────────────
     int status_y = H - 3;
-    int status_pair = get_pair(FATE_BASE, FATE_SURFACE);
+    const int status_pair = can_change_color() && COLORS > FATE_SURFACE
+        ? get_pair(FATE_TEXT, FATE_SURFACE)
+        : get_pair(COLOR_WHITE, COLOR_BLACK);
     attron(COLOR_PAIR(status_pair) | A_BOLD);
     mvhline(status_y, 0, ' ', W);
     const char* mode_name = (mode == MODE_INSERT) ? "INSERT" : "NORMAL";
