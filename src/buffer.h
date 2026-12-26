@@ -13,6 +13,7 @@ struct Buffer {
     std::vector<std::string> lines{""};
     int  cy = 0, cx = 0;    // cursor (line, byte col)
     int  top = 0;           // scroll
+    int  wrap_offset = 0;   // first visible display column of the top wrapped line
     int  left = 0;          // horizontal scroll
     bool modified = false;
     std::string filename;

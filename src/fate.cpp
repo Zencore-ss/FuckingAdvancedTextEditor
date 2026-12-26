@@ -652,16 +652,7 @@ int main(int argc, char** argv) {
     while (running) {
         Buffer& buf = buffers[cur];
         int H, W; getmaxyx(stdscr, H, W);
-        int edit_h = H - 3;
-        if (buf.cy < buf.top) buf.top = buf.cy;
-        if (buf.cy >= buf.top + edit_h) buf.top = buf.cy - edit_h + 1;
-
-        int gutter = cfg.line_numbers ? 6 : 0;
-        int text_w = W - gutter;
-        if (text_w < 1) text_w = 1;
-        if (buf.cx < buf.left) buf.left = buf.cx;
-        if (buf.cx >= buf.left + text_w) buf.left = buf.cx - text_w + 1;
-        if (buf.left < 0) buf.left = 0;
+        const int edit_h = std::max(0, H - 3);
 
         const Syntax* active = nullptr;
         if (cfg.syntax_on) {
@@ -676,8 +667,8 @@ int main(int argc, char** argv) {
         if (confirm_discard)
             message = W >= 40 ? "Unsaved! ^X discard  ^S save  Esc cancel"
                               : "^X discard  ^S save  Esc cancel";
-        render_draw(buf, cfg, active, mode, prompt, message,
-                    (int)cur, (int)buffers.size());
+        const auto view = render_draw(buf, cfg, active, mode, prompt, message,
+                                      (int)cur, (int)buffers.size());
         prompt.clear();
 
         int ch = getch();
@@ -721,24 +712,11 @@ int main(int argc, char** argv) {
             MEVENT ev;
             if (getmouse(&ev) == OK) {
                 if (ev.bstate & (BUTTON1_PRESSED | BUTTON1_RELEASED | BUTTON1_CLICKED)) {
-                    if (ev.y >= 0 && ev.y < edit_h) {
-                        int line_i = buf.top + ev.y;
-                        if (line_i >= 0 && line_i < buf.num_lines()) {
-                            buf.cy = line_i;
-                            int cx = ev.x - gutter + buf.left;
-                            if (cx < 0) cx = 0;
-                            if (cx > (int)buf.lines[line_i].size())
-                                cx = (int)buf.lines[line_i].size();
-                            buf.cx = cx;
-                        }
-                    }
-                }
-                else if (ev.bstate & BUTTON4_PRESSED) {
-                    for (int i = 0; i < 3 && buf.cy > 0; ++i) buf.move_up();
-                }
-                else if (ev.bstate & BUTTON5_PRESSED) {
-                    for (int i = 0; i < 3 && buf.cy + 1 < buf.num_lines(); ++i)
-                        buf.move_down();
+                    view.place_cursor(buf, cfg, ev.y, ev.x);
+                } else if (ev.bstate & BUTTON4_PRESSED) {
+                    view.move_vertical(buf, cfg, -3);
+                } else if (ev.bstate & BUTTON5_PRESSED) {
+                    view.move_vertical(buf, cfg, 3);
                 }
             }
             continue;
@@ -773,14 +751,14 @@ int main(int argc, char** argv) {
             if (ch == KEY_BACKSPACE || ch == 127 || ch == 8 || ch == KEY_DC ||
                 ch == '\t' || (ch >= 32 && ch < 127) || ch == '\n' || ch == '\r')
                 buf.push_undo();
-            if      (ch == KEY_UP)     buf.move_up();
-            else if (ch == KEY_DOWN)   buf.move_down();
+            if      (ch == KEY_UP)     view.move_vertical(buf, cfg, -1);
+            else if (ch == KEY_DOWN)   view.move_vertical(buf, cfg, 1);
             else if (ch == KEY_LEFT)   buf.move_left();
             else if (ch == KEY_RIGHT)  buf.move_right();
             else if (ch == KEY_HOME)   buf.move_line_start();
             else if (ch == KEY_END)    buf.move_line_end();
-            else if (ch == KEY_PPAGE)  for (int i = 0; i < edit_h; ++i) buf.move_up();
-            else if (ch == KEY_NPAGE)  for (int i = 0; i < edit_h; ++i) buf.move_down();
+            else if (ch == KEY_PPAGE)  view.move_vertical(buf, cfg, -edit_h);
+            else if (ch == KEY_NPAGE)  view.move_vertical(buf, cfg, edit_h);
             else if (ch == KEY_BACKSPACE || ch == 127 || ch == 8) buf.backspace();
             else if (ch == KEY_DC)     buf.delete_char();
             else if (ch == '\t') {
@@ -820,8 +798,8 @@ int main(int argc, char** argv) {
                       inherit_indent(buf, cfg, buf.cy + 1);
                       buf.move_line_end();  mode = MODE_INSERT; break;
             case 'h': buf.move_left();      break;
-            case 'j': buf.move_down();      break;
-            case 'k': buf.move_up();        break;
+            case 'j': view.move_vertical(buf, cfg, 1); break;
+            case 'k': view.move_vertical(buf, cfg, -1); break;
             case 'l': buf.move_right();     break;
             case 'w': buf.move_word_right();break;
             case 'b': buf.move_word_left(); break;

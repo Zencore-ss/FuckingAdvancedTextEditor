@@ -13,7 +13,7 @@ static std::string row_text(int row) {
 }
 
 static bool test_footer() {
-    const Buffer buf;
+    Buffer buf;
     const Config cfg;
     for (int width : {32, 40, 71, 76, 80, 100}) {
         if (resizeterm(24, width) == ERR) return false;
@@ -40,6 +40,83 @@ static bool test_footer() {
     return true;
 }
 
+static bool test_soft_wrap() {
+    Config cfg;
+    cfg.soft_wrap = true;
+    cfg.tab_width = 4;
+    Buffer buf;
+    buf.lines = {"1234567890abcdefghijkl", "next", "", "a\tb", "last"};
+    const auto original = buf.lines;
+    // Six columns of gutter leave ten text cells, with three rows to edit.
+    if (resizeterm(6, 16) == ERR) return false;
+    const auto draw = [&] { return render_draw(buf, cfg, nullptr, MODE_INSERT, "", ""); };
+    auto view = draw();
+    if (row_text(0).substr(6) != "1234567890" ||
+        row_text(1).substr(6) != "abcdefghij" ||
+        row_text(2).substr(6, 2) != "kl" || row_text(1).substr(0, 4) != "    ") return false;
+    view.place_cursor(buf, cfg, 1, 9);
+    if (buf.cy != 0 || buf.cx != 13) return false;
+    view = draw();
+    if (view.cursor_y != 1 || view.cursor_x != 9) return false;
+    view.move_vertical(buf, cfg, 1);
+    if (buf.cy != 0 || buf.cx != 22) return false;
+    draw().move_vertical(buf, cfg, 1);
+    view = draw();
+    if (buf.cy != 1 || buf.cx != 2 || buf.top != 0 || buf.wrap_offset != 10 ||
+        view.cursor_y != 2 || row_text(0).substr(6) != "abcdefghij") return false;
+    view.move_vertical(buf, cfg, -3);
+    if (buf.cy != 0 || buf.cx != 2) return false;
+    buf.move_file_end();
+    view = draw();
+    if (view.cursor_y != 2 || row_text(1).substr(6, 5) != "a   b") return false;
+    view.place_cursor(buf, cfg, 1, 10);
+    if (buf.cy != 3 || buf.cx != 2) return false;
+    if (buf.modified || !buf.undo_stack.empty() || buf.lines != original) return false;
+
+    // Exact-width lines need an insertion cell at EOF, without adding blank
+    // rows between other full-width lines. A tab can straddle a wrap boundary.
+    buf.lines = {"1234567890", "123456789\tz", ""};
+    buf.move_file_start();
+    view = draw();
+    if (row_text(1).substr(6, 9) != "123456789" ||
+        row_text(2).substr(6, 3) != "  z") return false;
+    buf.move_line_end();
+    view = draw();
+    if (view.cursor_y != 1 || view.cursor_x != 6) return false;
+    view.move_vertical(buf, cfg, 1);
+    if (buf.cy != 1 || buf.cx != 0) return false;
+    view = draw();
+    view.place_cursor(buf, cfg, 2, 8);
+    if (buf.cy != 1 || buf.cx != 10) return false;
+    if (resizeterm(9, 32) == ERR) return false;
+    view = draw();
+    if (view.cursor_y != 1 || view.cursor_x != 18) return false;
+
+    cfg.line_numbers = false;
+    // A tab wider than the viewport must never trap vertical movement.
+    if (resizeterm(9, 4) == ERR) return false;
+    cfg.tab_width = 16;
+    buf.lines = {"\tx"};
+    buf.move_file_start();
+    draw().move_vertical(buf, cfg, 1);
+    if (buf.cx != 1) return false;
+    draw().move_vertical(buf, cfg, -1);
+    if (buf.cx != 0) return false;
+
+    if (resizeterm(9, 32) == ERR) return false;
+    buf.lines = {std::string(301, 'a')};
+    buf.move_file_end();
+    view = draw();
+    if (view.cursor_y != 5 || view.cursor_x != 13 || buf.wrap_offset != 128)
+        return false;
+    view.move_vertical(buf, cfg, -6);
+    if (buf.cy != 0 || buf.cx != 109) return false;
+    cfg.soft_wrap = false;
+    view = draw();
+    return view.cursor_y == 0 && view.cursor_x == 31 && buf.left == 78 &&
+           buf.wrap_offset == 0 && !buf.modified && buf.undo_stack.empty();
+}
+
 int main() {
     std::FILE* input = std::tmpfile();
     std::FILE* output = std::tmpfile();
@@ -47,7 +124,7 @@ int main() {
     SCREEN* screen = newterm("xterm-256color", output, input);
     if (!screen) return 1;
     palette_init();
-    const bool ok = test_footer();
+    const bool ok = test_footer() && test_soft_wrap();
     endwin();
     delscreen(screen);
     std::fclose(input);

@@ -1,6 +1,7 @@
 #include "render.h"
 #include "palette.h"
 #include <ncurses.h>
+#include <algorithm>
 #include <unordered_map>
 #include <vector>
 
@@ -69,7 +70,135 @@ std::string shortcut_footer(Mode mode, int width) {
     return text;
 }
 
+// Match the renderer's tab stops and one-cell treatment of UTF-8 lead bytes.
+int next_column(int col, unsigned char c, int tab_width) {
+    if (c == '\t') return col + tab_width - col % tab_width;
+    return col + ((c & 0xc0) != 0x80);
+}
+
+int display_column(const std::string& text, size_t bytes, int tab_width) {
+    int col = 0;
+    for (size_t i = 0; i < std::min(bytes, text.size()); ++i)
+        col = next_column(col, text[i], tab_width);
+    return col;
+}
+
+int byte_at_column(const std::string& text, int offset, int x, int tab_width,
+                   int width, bool moving_up = false) {
+    int col = 0;
+    for (size_t i = 0; i < text.size(); ++i) {
+        const int next = next_column(col, text[i], tab_width);
+        // When a tab crosses a row boundary, use the nearest insertion
+        // point on this row instead of jumping back to the previous row.
+        if (next > offset + x) {
+            // If a whole row is inside a single tab, skip it in the direction
+            // of travel. There is no byte position inside that row.
+            const bool after = col < offset && !(moving_up && next >= offset + width);
+            return static_cast<int>(i) + after;
+        }
+        col = next;
+    }
+    return static_cast<int>(text.size());
+}
+
+int last_offset(const Buffer& buf, int line, int width, int tab_width) {
+    const auto& text = buf.lines[line];
+    int cells = display_column(text, text.size(), tab_width);
+    // Only a cursor at end of line needs an extra insertion cell.
+    if (line != buf.cy || buf.cx != static_cast<int>(text.size()))
+        cells = std::max(0, cells - 1);
+    return cells / width * width;
+}
+
+EditorView layout(Buffer& buf, const Config& cfg, int height, int columns) {
+    EditorView view{};
+    view.gutter = cfg.line_numbers && columns > 6 ? 6 : 0;
+    view.width = std::max(1, columns - view.gutter);
+    if (height < 1) return view;
+
+    if (!cfg.soft_wrap) {
+        buf.wrap_offset = 0;
+        buf.top = std::clamp(buf.top, buf.cy - height + 1, buf.cy);
+        buf.left = std::clamp(buf.left, buf.cx - view.width + 1, buf.cx);
+        view.cursor_y = buf.cy - buf.top;
+        view.cursor_x = view.gutter + buf.cx - buf.left;
+        for (int y = 0; y < height && buf.top + y < buf.num_lines(); ++y)
+            view.rows.push_back({buf.top + y, buf.left});
+        return view;
+    }
+
+    const int width = view.width;
+    const int col = display_column(buf.line(), buf.cx, cfg.tab_width);
+    view.cursor_x = view.gutter + col % width;
+    // Walk back at most one screen from the cursor. File jumps never need
+    // a wrapping pass over the entire document.
+    int first = buf.cy;
+    int offset = col / width * width;
+    while (view.cursor_y < height - 1 &&
+           (first > buf.top || (first == buf.top && offset > buf.wrap_offset))) {
+        if (offset > 0) offset -= width;
+        else {
+            --first;
+            offset = last_offset(buf, first, width, cfg.tab_width);
+        }
+        ++view.cursor_y;
+    }
+    buf.top = first;
+    buf.wrap_offset = offset;
+    buf.left = 0;
+    for (int line = first; line < buf.num_lines(); ++line) {
+        const int last = last_offset(buf, line, width, cfg.tab_width);
+        for (int start = line == first ? offset : 0; start <= last; start += width) {
+            view.rows.push_back({line, start});
+            if (static_cast<int>(view.rows.size()) == height) return view;
+        }
+    }
+    return view;
+}
+
 } // namespace
+
+void EditorView::place_cursor(Buffer& buf, const Config& cfg, int y, int x) const {
+    if (y < 0 || y >= static_cast<int>(rows.size())) return;
+    const auto& row = rows[y];
+    buf.cy = row.line;
+    buf.cx = cfg.soft_wrap
+        ? byte_at_column(buf.line(), row.offset, std::max(0, x - gutter), cfg.tab_width, width)
+        : std::clamp(row.offset + x - gutter, 0, static_cast<int>(buf.line().size()));
+}
+
+void EditorView::move_vertical(Buffer& buf, const Config& cfg, int count) const {
+    if (!cfg.soft_wrap) {
+        for (int i = 0; i < count; ++i) buf.move_down();
+        for (int i = 0; i > count; --i) buf.move_up();
+        return;
+    }
+    if (rows.empty()) return;
+    const bool moving_up = count < 0;
+    Row to = rows[cursor_y];
+    while (count < 0) {
+        const int steps = std::min(-count, to.offset / width);
+        to.offset -= steps * width;
+        count += steps;
+        if (!count || !to.line) break;
+        --to.line;
+        to.offset = last_offset(buf, to.line, width, cfg.tab_width);
+        ++count;
+    }
+    while (count > 0) {
+        const int last = last_offset(buf, to.line, width, cfg.tab_width);
+        const int steps = std::min(count, (last - to.offset) / width);
+        to.offset += steps * width;
+        count -= steps;
+        if (!count || to.line + 1 == buf.num_lines()) break;
+        ++to.line;
+        to.offset = 0;
+        --count;
+    }
+    buf.cy = to.line;
+    buf.cx = byte_at_column(buf.line(), to.offset, cursor_x - gutter, cfg.tab_width,
+                            width, moving_up);
+}
 
 void render_clear_style_cache()
 {
@@ -77,10 +206,10 @@ void render_clear_style_cache()
     g_style_syn = nullptr;
 }
 
-void render_draw(const Buffer& buf, const Config& cfg,
-                 const Syntax* syn, Mode mode,
-                 const std::string& prompt, const std::string& message,
-                 int buf_index, int buf_count)
+EditorView render_draw(Buffer& buf, const Config& cfg,
+                       const Syntax* syn, Mode mode,
+                       const std::string& prompt, const std::string& message,
+                       int buf_index, int buf_count)
 {
     int H, W;
     getmaxyx(stdscr, H, W);
@@ -89,66 +218,50 @@ void render_draw(const Buffer& buf, const Config& cfg,
     bkgd(COLOR_PAIR(default_pair));
     erase();
 
-    int gutter  = cfg.line_numbers ? 6 : 0;
-    int edit_h  = H - 3;
+    const int edit_h = H - 3;
+    EditorView view = layout(buf, cfg, edit_h, W);
+    if (syn != g_style_syn || cfg.syntax_on != g_style_syntax_on) {
+        g_style_cache.clear();
+        g_style_syn = syn;
+        g_style_syntax_on = cfg.syntax_on;
+    }
 
-    for (int row = 0; row < edit_h; ++row) {
-        int line_i = buf.top + row;
-
-        if (cfg.line_numbers) {
-            if (line_i < buf.num_lines()) {
+    // Carry the byte and column across continuation rows. Syntax matching
+    // still sees the complete source line, even when its beginning is hidden.
+    int col = 0;
+    size_t byte = 0;
+    const LineStyle* style = nullptr;
+    for (int y = 0; y < static_cast<int>(view.rows.size()); ++y) {
+        const auto& row = view.rows[y];
+        const auto& text = buf.lines[row.line];
+        if (!y || row.line != view.rows[y - 1].line) {
+            col = 0;
+            byte = 0;
+            style = &style_for(text, syn, cfg.syntax_on, default_pair);
+        }
+        if (view.gutter) {
+            if (!cfg.soft_wrap || row.offset == 0) {
                 char num[16];
-                snprintf(num, sizeof(num), "%4d ", line_i + 1);
-                int nump = get_pair(FATE_SUBTEXT, FATE_BASE);
+                snprintf(num, sizeof(num), "%4d ", row.line + 1);
+                const int nump = get_pair(FATE_SUBTEXT, FATE_BASE);
                 attron(COLOR_PAIR(nump));
-                mvaddstr(row, 0, num);
+                mvaddnstr(y, 0, num, view.gutter - 1);
                 attroff(COLOR_PAIR(nump));
-                int sepp = get_pair(FATE_OVERLAY, FATE_BASE);
-                attron(COLOR_PAIR(sepp));
-                mvaddch(row, 5, ACS_VLINE);
-                attroff(COLOR_PAIR(sepp));
             }
-        }
-        if (line_i >= buf.num_lines()) continue;
-
-        const std::string& l = buf.lines[line_i];
-
-        if (syn != g_style_syn || cfg.syntax_on != g_style_syntax_on) {
-            g_style_cache.clear();
-            g_style_syn = syn;
-            g_style_syntax_on = cfg.syntax_on;
+            mvaddch(y, view.gutter - 1, ACS_VLINE | COLOR_PAIR(get_pair(FATE_OVERLAY, FATE_BASE)));
         }
 
-        int text_w = W - gutter;
-        int col = 0;
-        const LineStyle& st = style_for(l, syn, cfg.syntax_on, default_pair);
-
-        size_t start = 0;
-        while (start < l.size() && col < buf.left + text_w) {
-            size_t e = start + 1;
-            while (e < l.size() && st.pairs[e] == st.pairs[start]
-                                && st.attrs[e] == st.attrs[start]) e++;
-            attron(COLOR_PAIR(st.pairs[start]));
-            attron(st.attrs[start]);
-            for (size_t i = start; i < e && col < buf.left + text_w; ++i) {               unsigned char c = (unsigned char)l[i];
-                if (c == '\t') {
-                    int tw = cfg.tab_width - (col % cfg.tab_width);
-                    for (int k = 0; k < tw && col < buf.left + text_w; ++k, ++col)
-                        if (col >= buf.left)
-                            mvaddch(row, gutter + col - buf.left, ' ');
-                } else if (c < 32) {
-                    if (col >= buf.left)
-                        mvaddch(row, gutter + col - buf.left, '?');
-                    col++;
-                } else if ((c & 0xC0) != 0x80) {   // skip UTF-8 continuation
-                    if (col >= buf.left)
-                        mvaddch(row, gutter + col - buf.left, c);
-                    col++;
-                }
-            }
-            attroff(st.attrs[start]);
-            attroff(COLOR_PAIR(st.pairs[start]));
-            start = e;
+        const int end = row.offset + view.width;
+        while (byte < text.size() && col < end) {
+            const unsigned char c = text[byte];
+            const int next = next_column(col, c, cfg.tab_width);
+            const chtype cell = (c == '\t' ? ' ' : c < 32 ? '?' : c)
+                               | COLOR_PAIR(style->pairs[byte]) | style->attrs[byte];
+            for (int x = std::max(col, row.offset); x < std::min(next, end); ++x)
+                mvaddch(y, view.gutter + x - row.offset, cell);
+            if (next > end) break; // A tab can continue on the following row.
+            col = next;
+            ++byte;
         }
     }
 
@@ -196,11 +309,7 @@ void render_draw(const Buffer& buf, const Config& cfg,
     mvaddnstr(help_y, 0, help.c_str(), W);
     attroff(COLOR_PAIR(help_pair));
 
-    // cursor
-    int vy = buf.cy - buf.top;
-    int vx = buf.cx - buf.left + gutter;
-    if (vy >= 0 && vy < edit_h && vx >= 0 && vx < W)
-        move(vy, vx);
-
+    if (!view.rows.empty()) move(view.cursor_y, view.cursor_x);
     refresh();
+    return view;
 }
