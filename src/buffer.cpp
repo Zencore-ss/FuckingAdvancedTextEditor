@@ -1,7 +1,10 @@
 #include "buffer.h"
 #include <fstream>
 #include <cstdio>
+#include <cerrno>
+#include <fcntl.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 static const size_t kUndoLimit = 1000;
 
@@ -59,16 +62,29 @@ bool Buffer::save(const std::string& path) {
     std::string target = path.empty() ? filename : path;
     if (target.empty()) return false;
     std::string tmp = target + ".fate.tmp";
-    {
-        std::ofstream f(tmp);
-        if (!f) return false;
-        for (size_t i = 0; i < lines.size(); ++i) {
-            f << lines[i];
-            if (i + 1 < lines.size()) f << '\n';
-        }
-    }
-    if (std::rename(tmp.c_str(), target.c_str()) != 0) {
+    // Never truncate an existing file (or follow a link) at the staging path.
+    const int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
+    if (fd < 0) return false;
+    std::FILE* f = fdopen(fd, "w");
+    if (!f) {
+        const int error = errno;
+        close(fd);
         std::remove(tmp.c_str());
+        errno = error;
+        return false;
+    }
+    bool ok = true;
+    for (size_t i = 0; i < lines.size() && ok; ++i) {
+        const auto& line_text = lines[i];
+        ok = std::fwrite(line_text.data(), 1, line_text.size(), f) == line_text.size();
+        if (ok && i + 1 < lines.size()) ok = std::fputc('\n', f) != EOF;
+    }
+    // Delayed errors can surface only when the stream is closed.
+    if (std::fclose(f) != 0) ok = false;
+    if (!ok || std::rename(tmp.c_str(), target.c_str()) != 0) {
+        const int error = errno;
+        std::remove(tmp.c_str());
+        errno = error;
         return false;
     }
     filename = target;

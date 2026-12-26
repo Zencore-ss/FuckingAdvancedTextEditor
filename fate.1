@@ -71,6 +71,11 @@ Insert mode is the default on startup.
 .TP
 .B Ctrl-S
 Save. If the buffer has no file name, prompts for one (Save as:).
+FATE writes to a temporary file with the suffix
+.B .fate.tmp
+in the same directory. An existing temporary file blocks the save.
+FATE replaces the destination only after writing and closing the temporary
+file successfully.
 .TP
 .B Ctrl-X
 Close the current buffer and move to the next one; on the last buffer it
