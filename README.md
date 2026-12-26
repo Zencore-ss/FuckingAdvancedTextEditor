@@ -26,7 +26,9 @@ cohesive pastel color palette.
 - Optional hard wrap (nano-style fill) at a configurable text width
 - `:entab` / `:detab` - convert leading spaces to tabs and back (both
   ways), `:trim` - strip trailing whitespace from the whole document
-- `:help` - scrollable key-binding cheat sheet
+- Ctrl-G or `:help` - key bindings wrap to the panel width on resize.
+  Use the arrows or j/k to scroll, PgUp/PgDn for pages, Home/End to
+  jump to the first or last entry, and q or Esc to close.
 - Mouse support: click to position the cursor, wheel to scroll (opt in/out
   via the settings menu; off by default on Termux, so taps summon the soft
   keyboard as usual)

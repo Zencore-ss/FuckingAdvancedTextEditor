@@ -210,6 +210,30 @@ static void entab_buffer(Buffer& buf, int tab_width) {
     buf.modified = true;
 }
 
+static std::vector<std::string> wrap_text(const std::string& text, int width) {
+    std::vector<std::string> lines;
+    if (width < 1) return lines;
+
+    size_t pos = 0;
+    while (pos < text.size()) {
+        while (pos < text.size() && text[pos] == ' ') ++pos;
+        if (pos >= text.size()) break;
+
+        size_t end = std::min(pos + static_cast<size_t>(width), text.size());
+        if (end < text.size()) {
+            size_t split = text.rfind(' ', end);
+            if (split != std::string::npos && split >= pos)
+                end = split;
+        }
+        if (end == pos) end = std::min(pos + static_cast<size_t>(width), text.size());
+
+        lines.push_back(text.substr(pos, end - pos));
+        pos = end;
+    }
+    if (lines.empty()) lines.emplace_back();
+    return lines;
+}
+
 static void show_help() {
     static const std::vector<std::string> text = {
         "INSERT mode (default):",
@@ -221,7 +245,7 @@ static void show_help() {
         "  ^G              This help (any mode)",
         "  F2              Settings menu (any mode)",
         "  Esc             Enter NORMAL mode",
-        "  Tab             Insert spaces (tab width)",
+        "  Tab             Insert spaces or a tab, per settings",
         "",
         "NORMAL mode (after Esc):",
         "  i a A I o O     Enter INSERT mode",
@@ -258,15 +282,13 @@ static void show_help() {
         "  ^X  :q          Close current buffer (quit on the last)",
         "",
         "q or Esc closes help. j/k or Up/Down scroll vertically.",
-        "Left/right or h/l scroll horizontally. Ctrl-C cancels.",
+        "PgUp/PgDn move by page. Ctrl-C cancels.",
     };
 
-    size_t longest = 0;
-    for (const auto& line : text)
-        longest = std::max(longest, line.size());
-
     int top = 0;
-    int left = 0;
+    int last_width = 0;
+    std::vector<std::string> rows;
+    std::vector<int> source_lines;
     bool running = true;
     while (running) {
         int H, W;
@@ -285,11 +307,31 @@ static void show_help() {
             continue;
         }
 
-        int visible_rows = wh - 2;
-        int max_top = std::max(0, static_cast<int>(text.size()) - visible_rows);
-        int max_left = std::max(0, static_cast<int>(longest) - (ww - 2));
+        const int width = ww - 2;
+        if (width != last_width) {
+            // Keep the top help entry in view when the keyboard changes size.
+            const int anchor = source_lines.empty() ? 0 : source_lines[top];
+            rows.clear();
+            source_lines.clear();
+            for (int i = 0; i < static_cast<int>(text.size()); ++i) {
+                if (i == anchor) top = static_cast<int>(rows.size());
+                std::string entry = text[i];
+                if (width < 48 && entry.compare(0, 2, "  ") == 0) {
+                    // Collapse alignment padding, keeping every word of the entry.
+                    const auto separator = entry.find("  ", 2);
+                    if (separator != std::string::npos)
+                        entry.replace(separator, entry.find_first_not_of(' ', separator) - separator, "  ");
+                }
+                for (const auto& part : wrap_text(entry, width)) {
+                    rows.push_back(part);
+                    source_lines.push_back(i);
+                }
+            }
+            last_width = width;
+        }
+        const int visible_rows = wh - 2;
+        const int max_top = std::max(0, static_cast<int>(rows.size()) - visible_rows);
         top = std::min(top, max_top);
-        left = std::min(left, max_left);
 
         int wy = (H - wh) / 2;
         int wx = (W - ww) / 2;
@@ -307,14 +349,10 @@ static void show_help() {
 
         for (int row = 1; row < wh - 1; ++row) {
             int i = top + row - 1;
-            if (i >= static_cast<int>(text.size())) break;
-            const std::string visible =
-                left < static_cast<int>(text[i].size())
-                    ? text[i].substr(static_cast<size_t>(left),
-                                     static_cast<size_t>(ww - 2))
-                    : std::string();
-            mvwaddnstr(win, row, 1, visible.c_str(), ww - 2);
+            if (i >= static_cast<int>(rows.size())) break;
+            mvwaddnstr(win, row, 1, rows[i].c_str(), width);
         }
+        mvwaddstr(win, wh - 1, 2, width >= 23 ? " j/k scroll  q close " : " q close ");
         wrefresh(win);
 
         int ch = wgetch(win);
@@ -324,10 +362,8 @@ static void show_help() {
         else if (ch == KEY_DOWN || ch == 'j') { if (top < max_top) ++top; }
         else if (ch == KEY_PPAGE) top = std::max(0, top - visible_rows);
         else if (ch == KEY_NPAGE) top = std::min(max_top, top + visible_rows);
-        else if (ch == KEY_LEFT || ch == 'h') { if (left > 0) --left; }
-        else if (ch == KEY_RIGHT || ch == 'l') { if (left < max_left) ++left; }
-        else if (ch == KEY_HOME) left = 0;
-        else if (ch == KEY_END) left = max_left;
+        else if (ch == KEY_HOME) top = 0;
+        else if (ch == KEY_END) top = max_top;
         else if (ch == KEY_RESIZE) {
             clearok(stdscr, TRUE);
             erase();
@@ -372,30 +408,6 @@ static void config_menu(Config& cfg) {
     int top = 0;
     std::string feedback;
     bool running = true;
-
-    const auto wrap_text = [](const std::string& text, int width) {
-        std::vector<std::string> lines;
-        if (width < 1) return lines;
-
-        size_t pos = 0;
-        while (pos < text.size()) {
-            while (pos < text.size() && text[pos] == ' ') ++pos;
-            if (pos >= text.size()) break;
-
-            size_t end = std::min(pos + static_cast<size_t>(width), text.size());
-            if (end < text.size()) {
-                size_t split = text.rfind(' ', end);
-                if (split != std::string::npos && split >= pos)
-                    end = split;
-            }
-            if (end == pos) end = std::min(pos + static_cast<size_t>(width), text.size());
-
-            lines.push_back(text.substr(pos, end - pos));
-            pos = end;
-        }
-        if (lines.empty()) lines.emplace_back();
-        return lines;
-    };
 
     while (running) {
         int H, W;
