@@ -121,6 +121,11 @@ F2 and `:config` keep the most recent action's feedback visible when you
 return to the editor. Select Reload nanorc to refresh syntax definitions
 and see how many loaded.
 
+Select **Tools / Entab**, **Tools / Detab** or **Tools / Trim** and press
+Enter. Press **y** to apply the change to every line of the active buffer.
+Any other key cancels. Return to Normal mode with Esc and press **u** to
+undo. These actions leave the file on disk untouched until you save.
+
 fate stores settings in `~/.config/fate/fate.conf` (written automatically
 when you save settings from the F2 menu). Options:
 

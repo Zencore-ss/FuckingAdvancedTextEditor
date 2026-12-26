@@ -208,7 +208,7 @@ static void show_help() {
         "  ^U              Paste line",
         "  ^F              Search",
         "  ^G              This help (any mode)",
-        "  F2              Settings menu (any mode)",
+        "  F2              Settings and buffer tools (any mode)",
         "  Esc             Enter NORMAL mode",
         "  Tab             Insert spaces or a tab, per settings",
         "",
@@ -340,7 +340,8 @@ static void show_help() {
     refresh();
 }
 
-static void config_menu(Config& cfg, std::string& message) {
+static void config_menu(Config& cfg, Buffer& buf, std::string& message) {
+    enum { ReloadSyntax = 9, Entab, Detab, Trim, SaveSettings, CloseMenu, N };
     const char* items[] = {
         "Tab width",
         "Line numbers",
@@ -352,6 +353,9 @@ static void config_menu(Config& cfg, std::string& message) {
         "Syntax",
         "Mouse",
         "Reload nanorc",
+        "Tools / Entab",
+        "Tools / Detab",
+        "Tools / Trim",
         "Save settings",
         "Close",
     };
@@ -366,10 +370,15 @@ static void config_menu(Config& cfg, std::string& message) {
         "Select a loaded syntax definition, or Auto for filename detection.",
         "Enable or disable mouse reporting and pointer navigation.",
         "Reload syntax definitions from the application syntax directory.",
+        "Convert indentation to tabs in the entire current buffer.",
+        "Expand every tab to spaces in the entire current buffer.",
+        "Remove trailing spaces and tabs from the entire current buffer.",
         "Write the current settings to ~/.config/fate/fate.conf.",
         "Close this menu and return to the editor.",
     };
-    const int N = 12;
+    static_assert(sizeof(items) / sizeof(*items) == N);
+    static_assert(sizeof(descriptions) / sizeof(*descriptions) == N);
+    bool confirm_tool = false;
     int sel = 0;
     int top = 0;
     std::string feedback;
@@ -394,7 +403,7 @@ static void config_menu(Config& cfg, std::string& message) {
         const std::vector<std::string> detail_lines = wrap_text(detail, detail_width);
         const int detail_rows = static_cast<int>(detail_lines.size());
         const int max_height = H - 2;
-        const int visible_rows = std::min(N, max_height - detail_rows - 5);
+        const int visible_rows = std::min<int>(N, max_height - detail_rows - 5);
         if (visible_rows < 1) {
             erase();
             mvaddnstr(0, 0, "Terminal too small to display settings and full descriptions.", W);
@@ -467,7 +476,8 @@ static void config_menu(Config& cfg, std::string& message) {
                        detail_lines[row].c_str(), detail_width);
         wattroff(win, COLOR_PAIR(detail_pair));
 
-        const std::string keys = detail_width >= 42
+        const std::string keys = confirm_tool ? "y apply  other key cancel"
+            : detail_width >= 42
             ? "Arrows move/change  Enter apply  Esc close"
             : "Arrows  Enter OK  Esc close";
         const int hint_pair = get_pair(FATE_PEACH, FATE_SURFACE);
@@ -480,6 +490,18 @@ static void config_menu(Config& cfg, std::string& message) {
 
         const int ch = wgetch(win);
         delwin(win);
+        if (confirm_tool && ch != KEY_RESIZE) {
+            confirm_tool = false;
+            if (ch == 'y' || ch == 'Y') {
+                const auto tool = sel == Entab ? TextTool::Entab
+                                : sel == Detab ? TextTool::Detab : TextTool::Trim;
+                message = run_tool(buf, cfg, tool);
+                break;
+            }
+            feedback = "Tool cancelled";
+            message = feedback;
+            continue;
+        }
         if (ch == 27 || ch == 'q' || ch == 3) running = false;
         else if (ch == KEY_RESIZE) {
             clearok(stdscr, TRUE);
@@ -543,20 +565,26 @@ static void config_menu(Config& cfg, std::string& message) {
                 cfg.mouse = !cfg.mouse;
                 feedback = std::string("Mouse support ") + (cfg.mouse ? "enabled" : "disabled");
                 break;
-            case 9:
+            case ReloadSyntax:
                 reload_nanorc(cfg);
                 feedback = g_nanorc_status;
                 break;
-            case 10:
+            case Entab:
+            case Detab:
+            case Trim:
+                confirm_tool = true;
+                feedback = std::string(items[sel]) + " - " + descriptions[sel] + " Apply now?";
+                break;
+            case SaveSettings:
                 feedback = save_config(cfg) ? "Settings saved to ~/.config/fate/fate.conf"
                                              : "Could not save settings. Check the account home and permissions.";
                 break;
-            case 11:
+            case CloseMenu:
                 running = false;
                 break;
             }
         }
-        if (!feedback.empty()) message = feedback;
+        if (!confirm_tool && !feedback.empty()) message = feedback;
     }
     apply_mouse(cfg);
     touchwin(stdscr);
@@ -674,7 +702,7 @@ int main(int argc, char** argv) {
             }
             continue;
         }
-        if (ch == KEY_F(2)) { config_menu(cfg, message); continue; }
+        if (ch == KEY_F(2)) { config_menu(cfg, buf, message); continue; }
         if (ch == KEY_F(3)) {
             cur = (cur + 1) % buffers.size();
             message = "Buffer " + std::to_string(cur + 1) + "/" +
@@ -841,7 +869,7 @@ int main(int argc, char** argv) {
                                   std::to_string(buffers.size()) + ": " +
                                   buffers[cur].filename;
                     } else if (cmd == "help") show_help();
-                    else if (cmd == "config") config_menu(cfg, message);
+                    else if (cmd == "config") config_menu(cfg, buf, message);
                     else if (cmd == "syntax on") {
                         cfg.syntax_on = true;
                         reload_nanorc(cfg);

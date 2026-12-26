@@ -30,8 +30,3 @@ surface (likely scripts invoked with the buffer or a temp file as
 input). Deliberately deferred: FATE's value is being small, stable, and
 unambiguous, and a plugin API freezes internals too early. Revisit once
 the core feature set settles.
-
-## Indentation tools in the settings menu
-
-`:entab` / `:detab` / `:trim` are commands today. If a Tools section is
-ever added to the settings menu, they belong there.
