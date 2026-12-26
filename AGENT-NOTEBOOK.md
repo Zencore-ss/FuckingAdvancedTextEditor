@@ -1,4 +1,4 @@
-# Agent Notebook 
+# Agent Notebook
 # **leave this name the fuck alone**
 
 > Shared, version-controlled working notebook for human and LLM contributors.

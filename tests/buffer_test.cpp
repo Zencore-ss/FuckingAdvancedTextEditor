@@ -1,0 +1,86 @@
+#include "buffer.h"
+
+#include <csignal>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sys/resource.h>
+
+static std::string read_file(const std::filesystem::path& path) {
+    std::ifstream stream(path);
+    return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+}
+
+static bool test_save(const std::filesystem::path& dir) {
+    const auto target = dir / "document";
+    const auto tmp = dir / "document.fate.tmp";
+    std::ofstream(target) << "original";
+    using Perms = std::filesystem::perms;
+    constexpr auto original_mode = Perms::owner_all | Perms::group_read | Perms::group_exec;
+    std::filesystem::permissions(target, original_mode);
+    Buffer buf;
+    buf.filename = target.string();
+    buf.lines = {"edited", "contents"};
+    buf.modified = true;
+
+    // Force an error when a buffered write is flushed on close.
+    struct rlimit limits {};
+    if (getrlimit(RLIMIT_FSIZE, &limits) != 0) return false;
+    auto small = limits;
+    small.rlim_cur = 3;
+    auto previous = std::signal(SIGXFSZ, SIG_IGN);
+    if (previous == SIG_ERR || setrlimit(RLIMIT_FSIZE, &small) != 0) return false;
+    const bool saved = buf.save();
+    if (setrlimit(RLIMIT_FSIZE, &limits) != 0) return false;
+    std::signal(SIGXFSZ, previous);
+    if (saved || !buf.modified || read_file(target) != "original" ||
+        std::filesystem::exists(tmp)) return false;
+
+    // A failed Save As must leave the previous name and edits intact.
+    std::filesystem::create_directory(dir / "directory");
+    if (buf.save((dir / "directory").string()) || buf.filename != target ||
+        !buf.modified || std::filesystem::exists(dir / "directory.fate.tmp")) return false;
+
+    std::ofstream(tmp) << "in use";
+    if (buf.save() || read_file(tmp) != "in use" || !buf.modified ||
+        read_file(target) != "original") return false;
+    std::filesystem::remove(tmp);
+    if (!buf.save() || buf.modified || read_file(target) != "edited\ncontents" ||
+        std::filesystem::status(target).permissions() != original_mode) return false;
+    const auto fresh = dir / "new-file";
+    if (!buf.save(fresh.string())) return false;
+    const auto mode = std::filesystem::status(fresh).permissions();
+    return (mode & (Perms::group_all | Perms::others_all)) == Perms::none;
+}
+
+static bool test_tools() {
+    Buffer buf;
+    buf.lines = {"    code \t", "    more", "  "};
+    const auto original = buf.lines;
+    buf.cx = 8;
+    if (!buf.apply_tool(TextTool::Entab, 4) || buf.lines[0] != "\tcode \t" ||
+        buf.lines[1] != "\tmore" || buf.cx != 5 || !buf.modified) return false;
+    if (buf.apply_tool(TextTool::Entab, 4) || buf.undo_stack.size() != 1) return false;
+    if (!buf.undo() || buf.lines != original || buf.cx != 8 || !buf.redo()) return false;
+    if (!buf.apply_tool(TextTool::Detab, 4) || buf.lines[0] != "    code    " ||
+        buf.cx != 8) return false;
+    buf.move_file_end();
+    if (!buf.apply_tool(TextTool::Trim, 4) || buf.lines[0] != "    code" ||
+        !buf.line().empty() || buf.cx != 0) return false;
+    return buf.undo() && buf.line() == "  " && buf.cx == 2;
+}
+
+int main() {
+    if (!test_tools()) {
+        std::cerr << "FAIL: buffer tools, cursor or undo\n";
+        return 1;
+    }
+    char pattern[] = "/tmp/fate-buffer-test-XXXXXX";
+    const char* dir = mkdtemp(pattern);
+    if (!dir) return 1;
+    const bool ok = test_save(dir);
+    std::filesystem::remove_all(dir);
+    if (!ok) std::cerr << "FAIL: atomic save or failed write handling\n";
+    return ok ? 0 : 1;
+}
