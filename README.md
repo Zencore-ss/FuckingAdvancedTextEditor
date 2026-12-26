@@ -92,7 +92,8 @@ Normal mode:
     u    Undo          ^R   Redo
     ^S   Save          ^X   Exit          ^F   Find
     n    Next match    N    Previous match
-    :w   Save          :q   Quit          :wq / :x  Save + close
+    :w   Save          :q   Close if saved    :wq / :x  Save + close
+    :q!  Discard edits and close the current buffer
     :e <file>  Open file (:e! discards changes)
     :syntax on|off   Toggle highlighting
     :syntax <name>   Force syntax (:syntax auto detects again)
@@ -104,6 +105,8 @@ Normal mode:
 Ctrl-S, `:w`, `:wq` and `:x` prompt for a filename in an unnamed buffer.
 Cancelling or entering an empty name leaves the edits open. A failed write
 shows an error and keeps the buffer open, including with `:wq` and `:x`.
+For unsaved edits, Ctrl-X displays a warning. Press Ctrl-X again to
+discard, Ctrl-S to save and keep editing, or Esc to cancel.
 
 ## Configuration
 

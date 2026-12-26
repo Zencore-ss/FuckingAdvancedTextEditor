@@ -214,7 +214,7 @@ static void show_help() {
     static const std::vector<std::string> text = {
         "INSERT mode (default):",
         "  ^S              Save",
-        "  ^X              Close buffer / exit (^X again to skip saving)",
+        "  ^X              Close buffer (^X again discards edits)",
         "  ^K              Cut line",
         "  ^U              Paste line",
         "  ^F              Search",
@@ -240,7 +240,8 @@ static void show_help() {
         "",
         "Commands (: prompt):",
         "  :w              Save (prompts for a name if needed)",
-        "  :q              Quit",
+        "  :q              Close if saved",
+        "  :q!             Discard edits and close this buffer",
         "  :wq  :x         Close only after a successful save",
         "  :e <file>       Open file (no argument reloads)",
         "  :e!             Discard changes and reload",
@@ -633,6 +634,7 @@ int main(int argc, char** argv) {
     std::string prompt;
 
     bool running = true;
+    bool confirm_discard = false;
     size_t cur = 0;
     while (running) {
         Buffer& buf = buffers[cur];
@@ -658,11 +660,35 @@ int main(int argc, char** argv) {
                                           buf.lines.empty() ? "" : buf.lines.front());
         }
 
+        if (confirm_discard)
+            message = W >= 40 ? "Unsaved! ^X discard  ^S save  Esc cancel"
+                              : "^X discard  ^S save  Esc cancel";
         render_draw(buf, cfg, active, mode, prompt, message,
                     (int)cur, (int)buffers.size());
         prompt.clear();
 
         int ch = getch();
+        if (ch == KEY_RESIZE) continue;
+        if (confirm_discard) {
+            confirm_discard = false;
+            if (ch == 24) {
+                close_buffer(buffers, cur, running);
+                message = "Changes discarded";
+                continue;
+            }
+            if (ch != 19) {
+                message = "Close cancelled";
+                continue;
+            }
+        }
+        if (ch == 24) {                                        // ^X
+            if (buf.modified) confirm_discard = true;
+            else {
+                close_buffer(buffers, cur, running);
+                message.clear();
+            }
+            continue;
+        }
         if (ch == KEY_F(2)) { config_menu(cfg); reload_nanorc(cfg);
                               message = g_nanorc_status; continue; }
         if (ch == KEY_F(3)) {
@@ -678,7 +704,6 @@ int main(int argc, char** argv) {
             continue;
         }
         if (ch == 7) { show_help(); continue; }
-        if (ch == KEY_RESIZE) continue;
 
         if (ch == KEY_MOUSE) {
             MEVENT ev;
@@ -722,15 +747,6 @@ int main(int argc, char** argv) {
         }
 
         if (mode == MODE_INSERT) {
-            if (ch == 24) {                                    // ^X
-                if (buf.modified) {
-                    int ch2 = getch();
-                    if (ch2 == 24) close_buffer(buffers, cur, running);
-                    else message = "Not saved (^X again to close without saving)";
-                    continue;
-                }
-                close_buffer(buffers, cur, running); continue;
-            }
             if (ch == 11) { buf.push_undo(); buf.cut_line();   message = "Line cut";   continue; }
             if (ch == 21) { buf.push_undo(); buf.paste_clip(); message = "Pasted";     continue; }
             if (ch == 6)  {                                    // ^F
@@ -771,13 +787,6 @@ int main(int argc, char** argv) {
         }
         else if (mode == MODE_NORMAL) {
             switch (ch) {
-            case 24:
-                if (buf.modified) {
-                    int ch2 = getch();
-                    if (ch2 == 24) close_buffer(buffers, cur, running);
-                    else message = "Not saved (^X again to close without saving)";
-                } else close_buffer(buffers, cur, running);
-                break;
             case 6: {
                 std::string q;
                 if (prompt_line("Search: ", q) && !q.empty()) {
@@ -827,8 +836,14 @@ int main(int argc, char** argv) {
             case ':': {
                 std::string cmd;
                 if (prompt_line(":", cmd)) {
-                    if      (cmd == "q")  close_buffer(buffers, cur, running);
-                    else if (cmd == "w" || cmd == "wq" || cmd == "x") {
+                    if (cmd == "q" || cmd == "q!") {
+                        if (buf.modified && cmd == "q")
+                            message = "Unsaved! :w save  :q! discard";
+                        else {
+                            close_buffer(buffers, cur, running);
+                            message.clear();
+                        }
+                    } else if (cmd == "w" || cmd == "wq" || cmd == "x") {
                         if (save_buffer(buf, message) && cmd != "w")
                             close_buffer(buffers, cur, running);
                     } else if (cmd == "n") {

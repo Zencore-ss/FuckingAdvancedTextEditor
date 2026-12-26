@@ -63,9 +63,8 @@ Close the current buffer and move to the next;
 .B :wq
 saves first. Closing the last buffer exits
 .BR fate .
-Unsaved changes require a second
-.B Ctrl-X
-to close without saving.
+With unsaved edits, Ctrl-X shows a warning. Press Ctrl-X again to discard,
+Ctrl-S to save and keep editing, or Esc to cancel.
 .SH INSERT MODE
 Insert mode is the default on startup.
 .TP
@@ -197,7 +196,10 @@ Save the current file. All save commands prompt for a name if needed.
 Esc, Ctrl-C or an empty name cancels the save.
 .TP
 .B :q
-Quit.
+Close this buffer only if there are no unsaved changes.
+.TP
+.B :q!
+Discard unsaved changes and close this buffer.
 .TP
 .BR :wq " " :x
 Save and close the current buffer. A cancelled or failed save leaves the
