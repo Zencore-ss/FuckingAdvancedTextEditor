@@ -209,6 +209,7 @@ static void show_help() {
         "  ^F              Search",
         "  ^G              This help (any mode)",
         "  F2              Settings and buffer tools (any mode)",
+        "  F2 > Soft wrap  Wrap the display without editing the file",
         "  Esc             Enter NORMAL mode",
         "  Tab             Insert spaces or a tab, per settings",
         "",
@@ -341,7 +342,8 @@ static void show_help() {
 }
 
 static void config_menu(Config& cfg, Buffer& buf, std::string& message) {
-    enum { ReloadSyntax = 9, Entab, Detab, Trim, SaveSettings, CloseMenu, N };
+    enum { SoftWrap = 6, TextWidth, SyntaxChoice, Mouse, ReloadSyntax,
+           Entab, Detab, Trim, SaveSettings, CloseMenu, N };
     const char* items[] = {
         "Tab width",
         "Line numbers",
@@ -349,6 +351,7 @@ static void config_menu(Config& cfg, Buffer& buf, std::string& message) {
         "Syntax highlighting",
         "Tab key inserts",
         "Hard wrap",
+        "Soft wrap",
         "Text width",
         "Syntax",
         "Mouse",
@@ -366,7 +369,8 @@ static void config_menu(Config& cfg, Buffer& buf, std::string& message) {
         "Enable or disable syntax matching and color highlighting.",
         "Choose spaces or a literal tab character for the Tab key.",
         "Split document lines at the configured text width while editing.",
-        "Column limit used by hard wrapping. It does not soft-wrap display.",
+        "Display long lines across rows without inserting line breaks. Hard wrap is independent.",
+        "Column limit for hard wrapping. Soft wrap uses the screen width.",
         "Select a loaded syntax definition, or Auto for filename detection.",
         "Enable or disable mouse reporting and pointer navigation.",
         "Reload syntax definitions from the application syntax directory.",
@@ -453,10 +457,11 @@ static void config_menu(Config& cfg, Buffer& buf, std::string& message) {
             if (i == 3) val = cfg.syntax_on ? "[on]" : "[off]";
             if (i == 4) val = cfg.expand_tab ? "[spaces]" : "[tab char]";
             if (i == 5) val = cfg.hard_wrap ? "[on]" : "[off]";
-            if (i == 6) val = std::to_string(cfg.text_width);
-            if (i == 7) val = cfg.syntax_name.empty() ? "[auto]"
+            if (i == SoftWrap) val = cfg.soft_wrap ? "[on]" : "[off]";
+            if (i == TextWidth) val = std::to_string(cfg.text_width);
+            if (i == SyntaxChoice) val = cfg.syntax_name.empty() ? "[auto]"
                               : "[" + cfg.syntax_name + "]";
-            if (i == 8) val = cfg.mouse ? "[on]" : "[off]";
+            if (i == Mouse) val = cfg.mouse ? "[on]" : "[off]";
             if (!val.empty() && static_cast<int>(val.size()) < mw - 3) {
                 const int vp = get_pair(FATE_TEAL, FATE_SURFACE);
                 wattron(win, COLOR_PAIR(vp) | A_BOLD);
@@ -517,12 +522,12 @@ static void config_menu(Config& cfg, Buffer& buf, std::string& message) {
                 cfg.tab_width = std::max(1, std::min(16, cfg.tab_width));
                 feedback = "Tab width: " + std::to_string(cfg.tab_width);
             }
-            if (sel == 6) {
+            if (sel == TextWidth) {
                 cfg.text_width += 4 * dir;
                 cfg.text_width = std::max(8, std::min(512, cfg.text_width));
                 feedback = "Text width: " + std::to_string(cfg.text_width);
             }
-            if (sel == 7) {
+            if (sel == SyntaxChoice) {
                 std::vector<std::string> names{""};
                 for (const auto& syntax : g_syntaxes)
                     if (!syntax.name.empty() &&
@@ -561,7 +566,12 @@ static void config_menu(Config& cfg, Buffer& buf, std::string& message) {
                 cfg.hard_wrap = !cfg.hard_wrap;
                 feedback = std::string("Hard wrap ") + (cfg.hard_wrap ? "enabled" : "disabled");
                 break;
-            case 8:
+            case SoftWrap:
+                cfg.soft_wrap = !cfg.soft_wrap;
+                feedback = cfg.soft_wrap ? "Soft wrap enabled" : "Soft wrap disabled";
+                if (cfg.hard_wrap) feedback += ". Hard wrap still edits lines.";
+                break;
+            case Mouse:
                 cfg.mouse = !cfg.mouse;
                 feedback = std::string("Mouse support ") + (cfg.mouse ? "enabled" : "disabled");
                 break;

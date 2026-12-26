@@ -22,8 +22,7 @@ required.
 .PP
 .B fate
 targets Termux, konsole, xterm, and desktop Linux, and works out of the
-box after building: no configuration directory is created until you save
-settings, and no other files are needed.
+box after building with its bundled syntax definitions.
 .SH OPTIONS
 .TP
 .IB file ...
@@ -119,22 +118,23 @@ is 0.
 .B Arrows, Home, End, PgUp, PgDn, Backspace, Delete
 Standard cursor and editing behavior.
 .SH LONG LINES
-Lines longer than the screen scroll horizontally: moving the cursor past
+By default long lines scroll horizontally. Moving the cursor past
 the right edge slides the view with it, and every command that reaches
 the end of the line (for example
 .B $
 in Normal mode) brings the tail of the line into view.
-With
-.B hard_wrap
-set to 1, lines are instead broken as you type at the last space before
-.IR text_width ,
-nano-style. Lines without a breakable space inside the limit are left
-long, and columns are counted in bytes like everywhere else in
-.BR fate .
-Soft wrapping (long lines displayed across several rows without changing
-the buffer) is planned; see
-.I docs/ROADMAP.md
-in the repository.
+.PP
+Turn on Soft wrap in F2 to continue long lines on additional rows without
+editing the file. Line numbers appear only on the first row of a line.
+Up/Down, j/k, PgUp/PgDn and the mouse wheel move by screen rows.
+Clicks on continuation rows position the cursor on the source line.
+The status bar shows the source line and byte column.
+.PP
+Hard wrap works independently. When enabled, it inserts line breaks as
+you type at the last space or tab within
+.IR text_width .
+Lines without a break point stay long. Hard wrap counts bytes.
+Leave hard wrap off for display-only wrapping.
 .SH NORMAL MODE
 Enter with
 .BR Esc .
@@ -259,7 +259,7 @@ Search forward for
 .SH MOUSE
 On terminals that report xterm SGR mouse events (konsole, xterm, and
 similar), clicking a cell moves the cursor there and the scroll wheel
-moves the cursor three lines per notch.
+moves the cursor three display rows per notch.
 Mouse tracking is controlled by the
 .B mouse
 setting: on by default on desktop terminals, off by default on Termux
@@ -282,8 +282,8 @@ Press Ctrl-G to see the full list of keys.
 .SH CONFIGURATION
 Settings live in
 .IR ~/.config/fate/fate.conf .
-The file is written automatically when you choose Save settings in the
-menu; it is never created otherwise. Each line is
+FATE writes the file when you choose Save settings in the menu and on
+normal exit. Each line is
 .IB key " " value :
 .TP
 .B tab_width
@@ -303,6 +303,10 @@ tab character. Default: 4.
 0 or 1. When 1 (default), the Tab key inserts
 .I tab_width
 spaces; when 0, it inserts a literal tab character.
+.TP
+.B soft_wrap
+0 or 1. Continue long lines at the edge of the screen without modifying
+the buffer. Default: 0.
 .TP
 .B hard_wrap
 0 or 1. When 1, lines are broken at the last space before
@@ -339,7 +343,7 @@ apply to anything missing.
 .SH FILES
 .TP
 .I ~/.config/fate/fate.conf
-User configuration, written by Save settings.
+User configuration, written by Save settings and on normal exit.
 .TP
 .IR <syntax dir> /*.nanorc
 Syntax definitions copied verbatim from GNU nano (GPL-3.0), loaded via
@@ -353,7 +357,8 @@ syntax directory, normally
 .SH ENVIRONMENT
 .TP
 .B HOME
-Used to locate the configuration file.
+FATE uses the home directory from the account database for the real user
+ID. Changing HOME does not redirect its settings.
 .TP
 .B TERM
 Should be set to a terminal description with color support, such as

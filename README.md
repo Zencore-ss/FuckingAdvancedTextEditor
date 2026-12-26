@@ -22,7 +22,7 @@ cohesive pastel color palette.
 - `:syntax on|off` to toggle highlighting at runtime
 - `:syntax <name>` to force a syntax, settings-menu row to pick one when
   the editor is opened without a file
-- Long lines scroll horizontally - the view follows the cursor
+- Long lines scroll horizontally by default. F2 offers display-only soft wrap.
 - Optional hard wrap (nano-style fill) at a configurable text width
 - `:entab` converts indentation to tabs, `:detab` expands every tab to
   spaces, and `:trim` strips trailing spaces and tabs. Each operation
@@ -126,14 +126,30 @@ Enter. Press **y** to apply the change to every line of the active buffer.
 Any other key cancels. Return to Normal mode with Esc and press **u** to
 undo. These actions leave the file on disk untouched until you save.
 
-fate stores settings in `~/.config/fate/fate.conf` (written automatically
-when you save settings from the F2 menu). Options:
+### Long lines
+
+Turn on **F2 > Soft wrap** to display long lines across several screen
+rows. The line number appears once. Up/Down, j/k, PgUp/PgDn and the mouse
+wheel move by screen rows. Clicking a continuation row positions the
+cursor on the original line. The status bar still shows the file's line
+and byte column. Resizing, wrapping and unwrapping leave edits and undo
+history untouched.
+
+**Hard wrap** works independently. Leave it off for display-only wrapping.
+When enabled, hard wrap inserts line breaks while you type at the configured
+text width.
+
+### Saved settings
+
+FATE uses `~/.config/fate/fate.conf` under the account home directory.
+Settings are written by **Save settings** in F2 and on normal exit.
 
     tab_width     integer, 1-16, default 4
     line_numbers  0 or 1, default 1
     auto_indent   0 or 1, default 1
     syntax_on     0 or 1, default 1
     expand_tab    0 or 1, default 1 (Tab key inserts spaces vs a tab char)
+    soft_wrap     0 or 1, default 0 (wrap display at the terminal width)
     hard_wrap     0 or 1, default 0 (break lines at text_width while typing)
     text_width    integer, 8-512, default 80
     syntax        syntax name to force, empty = auto-detect from file name
@@ -156,9 +172,6 @@ source code is also GPL-3.0, so the entire repository is a single license.
 
 - Cursor movement is byte-based - wide CJK characters count as multiple
   columns and cursor position may drift
-- No soft wrap yet - long lines scroll horizontally instead; hard wrap
-  (`hard_wrap` + `text_width`) breaks lines while typing. Soft wrap is
-  planned (see docs/ROADMAP.md)
 - Hard wrap counts columns in bytes and does not break lines that have no
   space inside the limit
 - Search has no replace; `^F` and `:/pattern` find matches with n/N repeat
