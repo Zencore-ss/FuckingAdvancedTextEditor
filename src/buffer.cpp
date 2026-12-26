@@ -106,9 +106,12 @@ bool Buffer::load(const std::string& path) {
 bool Buffer::save(const std::string& path) {
     std::string target = path.empty() ? filename : path;
     if (target.empty()) return false;
+    struct stat existing {};
+    const bool found = lstat(target.c_str(), &existing) == 0;
+    if (!found && errno != ENOENT) return false;
     std::string tmp = target + ".fate.tmp";
     // Never truncate an existing file (or follow a link) at the staging path.
-    const int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
+    const int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR);
     if (fd < 0) return false;
     std::FILE* f = fdopen(fd, "w");
     if (!f) {
@@ -124,7 +127,13 @@ bool Buffer::save(const std::string& path) {
         ok = std::fwrite(line_text.data(), 1, line_text.size(), f) == line_text.size();
         if (ok && i + 1 < lines.size()) ok = std::fputc('\n', f) != EOF;
     }
-    // Delayed errors can surface only when the stream is closed.
+    // Stage privately. Restore ordinary access bits only after a full write.
+    if (ok && (std::ferror(f) || std::fflush(f) != 0)) ok = false;
+    if (ok && found && S_ISREG(existing.st_mode)) {
+        const mode_t access_bits = existing.st_mode & (S_IRWXU | S_IRWXG | S_IRWXO);
+        if (fchmod(fd, access_bits) != 0) ok = false;
+    }
+    // Closing the stream can still report a delayed error.
     if (std::fclose(f) != 0) ok = false;
     if (!ok || std::rename(tmp.c_str(), target.c_str()) != 0) {
         const int error = errno;

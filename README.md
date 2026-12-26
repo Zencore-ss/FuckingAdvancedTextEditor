@@ -112,6 +112,9 @@ Normal mode:
 Ctrl-S, `:w`, `:wq` and `:x` prompt for a filename in an unnamed buffer.
 Cancelling or entering an empty name leaves the edits open. A failed write
 shows an error and keeps the buffer open, including with `:wq` and `:x`.
+New files start with owner-only access. Saving an existing regular file
+preserves its read, write and execute permission bits.
+
 For unsaved edits, Ctrl-X displays a warning. Press Ctrl-X again to
 discard, Ctrl-S to save and keep editing, or Esc to cancel.
 

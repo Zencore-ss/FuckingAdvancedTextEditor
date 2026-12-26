@@ -16,6 +16,9 @@ static bool test_save(const std::filesystem::path& dir) {
     const auto target = dir / "document";
     const auto tmp = dir / "document.fate.tmp";
     std::ofstream(target) << "original";
+    using Perms = std::filesystem::perms;
+    constexpr auto original_mode = Perms::owner_all | Perms::group_read | Perms::group_exec;
+    std::filesystem::permissions(target, original_mode);
     Buffer buf;
     buf.filename = target.string();
     buf.lines = {"edited", "contents"};
@@ -43,7 +46,12 @@ static bool test_save(const std::filesystem::path& dir) {
     if (buf.save() || read_file(tmp) != "in use" || !buf.modified ||
         read_file(target) != "original") return false;
     std::filesystem::remove(tmp);
-    return buf.save() && !buf.modified && read_file(target) == "edited\ncontents";
+    if (!buf.save() || buf.modified || read_file(target) != "edited\ncontents" ||
+        std::filesystem::status(target).permissions() != original_mode) return false;
+    const auto fresh = dir / "new-file";
+    if (!buf.save(fresh.string())) return false;
+    const auto mode = std::filesystem::status(fresh).permissions();
+    return (mode & (Perms::group_all | Perms::others_all)) == Perms::none;
 }
 
 static bool test_tools() {
