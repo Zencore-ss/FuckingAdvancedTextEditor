@@ -10,7 +10,7 @@ cohesive pastel color palette.
 - Insert mode by default (nano-style)
 - Esc -> Normal mode with hjkl, w/b, 0/$, gg/G, dd/yy/p, x, u/^R, :wq (vi-style)
 - Undo and redo (full-snapshot history, `u` / `^R`)
-- nanorc-compatible syntax highlighting via GNU nano's own .nanorc files
+- Syntax highlighting using a subset of GNU nano’s nanorc syntax
 - Bundled syntax files - no external nano install required
 - Cohesive Catppuccin Mocha-inspired color palette
 - Runtime config menu (F2) - no config file editing needed
@@ -81,7 +81,7 @@ cursor, scroll, undo history, and clipboard. F3/F4 switch buffers,
 ## Keys
 
 The shortcut row follows the current mode and shows complete key labels
-that fit the terminal width. Use Ctrl-G for the full list.
+that fit the terminal width. Use Ctrl-G for the shortcut guide.
 
 Insert mode:
     ^S   Save          ^X   Exit          ^K   Cut line
@@ -120,6 +120,11 @@ discard, Ctrl-S to save and keep editing, or Esc to cancel.
 
 ## Configuration
 
+Open settings with F2 or `:config`. Use Up/Down to select a row and
+Left/Right to change tab width, text width (steps of four), or syntax.
+Press Enter to toggle a switch or run an action. Changes take effect
+immediately. Esc, q and Ctrl-C close the menu without reverting changes.
+
 F2 and `:config` keep the most recent action's feedback visible when you
 return to the editor. Select Reload nanorc to refresh syntax definitions
 and see how many loaded.
@@ -127,25 +132,31 @@ and see how many loaded.
 Select **Tools / Entab**, **Tools / Detab** or **Tools / Trim** and press
 Enter. Press **y** to apply the change to every line of the active buffer.
 Any other key cancels. Return to Normal mode with Esc and press **u** to
-undo. These actions leave the file on disk untouched until you save.
+undo. The equivalent colon commands apply without confirmation.
+These actions leave the file on disk untouched until you save.
 
 ### Long lines
 
 Turn on **F2 > Soft wrap** to display long lines across several screen
-rows. The line number appears once. Up/Down, j/k, PgUp/PgDn and the mouse
-wheel move by screen rows. Clicking a continuation row positions the
+rows. The line number appears once. In Insert mode, Up/Down and PgUp/PgDn move by
+screen rows. In Normal mode, use j/k. The mouse wheel also moves by
+screen rows when enabled. Clicking a continuation row positions the
 cursor on the original line. The status bar still shows the file's line
 and byte column. Resizing, wrapping and unwrapping leave edits and undo
 history untouched.
 
 **Hard wrap** works independently. Leave it off for display-only wrapping.
-When enabled, hard wrap inserts line breaks while you type at the configured
-text width.
+After printable ASCII input (including `/`) or Tab, hard wrap checks the
+entire current line. If it exceeds the byte limit, FATE replaces the last
+eligible space or tab at or before the limit with a line break. It moves
+the cursor to the new line even if you typed before the split. Each input
+can split the line once. Pasting a line with Ctrl-U or `p` skips this check.
 
 ### Saved settings
 
 FATE uses `~/.config/fate/fate.conf` under the account home directory.
-Settings are written by **Save settings** in F2 and on normal exit.
+Use **Save settings** in F2 to write immediately. FATE also attempts to
+save settings on normal exit.
 
     tab_width     integer, 1-16, default 4
     line_numbers  0 or 1, default 1
@@ -167,20 +178,32 @@ prefix on desktop Linux.
 ## Syntax highlighting
 
 fate bundles the syntax definition files from GNU nano in the `nano/syntax/`
-directory. These files are copied verbatim and are licensed under the
+directory. The parser supports a subset of nanorc directives. Unsupported
+directives and invalid regular expressions can be skipped, so a loaded
+syntax count does not guarantee that every rule works.
+
+These files are copied verbatim and are licensed under the
 GNU GPL v3 - see LICENSE and nano/syntax/README for the full text. fate's own
 source code is also GPL-3.0, so the entire repository is a single license.
 
 ## Known limitations
 
-- Cursor movement is byte-based - wide CJK characters count as multiple
-  columns and cursor position may drift
-- Hard wrap counts columns in bytes and does not break lines that have no
-  space inside the limit
-- Search has no replace; `^F` and `:/pattern` find matches with n/N repeat
-- Very large files (>100MB) will be slow - no gap buffer, no lazy load
+- Saving converts CRLF to LF and can remove the final newline, even if
+  the visible text is unchanged.
+- Direct text input and prompts accept printable ASCII. Cursor movement
+  and deletion operate on bytes, so deleting part of a UTF-8 character
+  can damage it. Wide and combining characters can display incorrectly.
+- Help and Settings respond to resizing, but text can still clip in very
+  small terminals. Enlarge the terminal or hide the on-screen keyboard.
+  Help needs at least 18 columns by 8 rows. Settings needs at least 32
+  columns by 9 rows and enough space for the selected description.
+- Hard wrap counts bytes and leaves lines without a suitable break point long.
+- Search has no replace. Use Ctrl-F or `:/pattern` and repeat with n/N.
+- Files load in full. Undo stores full snapshots and can leave a buffer
+  marked modified after restoring its saved text.
+- Keybindings are fixed. External commands and plugins are unsupported.
 - macOS and BSD builds have not yet been verified by this project's CI
 - Mouse wheel scrolling cannot be verified on all terminals; click-to-move
   uses the standard xterm SGR mouse protocol
 
-These are documented honestly rather than hidden.
+See the [roadmap](docs/ROADMAP.md) for planned features.
