@@ -63,6 +63,7 @@ Config load_config_from_home(const std::string& home, bool default_mouse) {
         else if (k == "auto_indent")  { int v; if (iss >> v) c.auto_indent = v != 0; }
         else if (k == "syntax_on")    { int v; if (iss >> v) c.syntax_on = v != 0; }
         else if (k == "expand_tab")   { int v; if (iss >> v) c.expand_tab = v != 0; }
+        else if (k == "soft_wrap")    { int v; if (iss >> v) c.soft_wrap = v != 0; }
         else if (k == "hard_wrap")    { int v; if (iss >> v) c.hard_wrap = v != 0; }
         else if (k == "text_width")   { int v; if (iss >> v) c.text_width = v; }
         else if (k == "syntax")       iss >> c.syntax_name;
@@ -101,6 +102,7 @@ bool save_config_to_home(const Config& c, const std::string& home) {
     f << "auto_indent "  << c.auto_indent  << "\n";
     f << "syntax_on "    << c.syntax_on    << "\n";
     f << "expand_tab "   << c.expand_tab   << "\n";
+    f << "soft_wrap "     << c.soft_wrap     << "\n";
     f << "hard_wrap "    << c.hard_wrap    << "\n";
     f << "text_width "   << c.text_width   << "\n";
     f << "syntax "       << c.syntax_name  << "\n";

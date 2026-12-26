@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <locale.h>
 #include <cstdlib>
+#include <cerrno>
 #include <cstring>
 #include <algorithm>
 #include <vector>
@@ -123,6 +124,21 @@ static bool prompt_line(const std::string& label, std::string& out) {
     }
 }
 
+static bool save_buffer(Buffer& buf, std::string& message) {
+    std::string name = buf.filename;
+    if (name.empty() && (!prompt_line("Save as: ", name) || name.empty())) {
+        message = "Save cancelled";
+        return false;
+    }
+    if (!buf.save(name)) {
+        const int error = errno;
+        message = std::string("Save failed: ") + std::strerror(error) + " (" + name + ")";
+        return false;
+    }
+    message = "Saved " + buf.filename;
+    return true;
+}
+
 static void inherit_indent(Buffer& buf, const Config& cfg, int src_line) {
     if (!cfg.auto_indent) return;
     if (src_line < 0 || src_line >= buf.num_lines()) return;
@@ -152,60 +168,50 @@ static void hard_wrap_line(Buffer& buf, const Config& cfg) {
     buf.modified = true;
 }
 
-static void trim_trailing_ws(Buffer& buf) {
-    for (auto& l : buf.lines) {
-        size_t e = l.find_last_not_of(" \t");
-        l = (e == std::string::npos) ? "" : l.substr(0, e + 1);
-    }
-    buf.modified = true;
+static std::string run_tool(Buffer& buf, const Config& cfg, TextTool tool) {
+    if (!buf.apply_tool(tool, cfg.tab_width)) return "No changes";
+    if (tool == TextTool::Entab) return "Leading spaces converted to tabs";
+    if (tool == TextTool::Detab) return "Tabs converted to spaces";
+    return "Trailing whitespace removed";
 }
 
-static void detab_buffer(Buffer& buf, int tab_width) {
-    for (auto& l : buf.lines) {
-        std::string out;
-        for (char c : l) {
-            if (c == '\t') {
-                int tw = tab_width - ((int)out.size() % tab_width);
-                out.append(tw, ' ');
-            } else {
-                out += c;
-            }
-        }
-        l = std::move(out);
-    }
-    buf.modified = true;
-}
+static std::vector<std::string> wrap_text(const std::string& text, int width) {
+    std::vector<std::string> lines;
+    if (width < 1) return lines;
 
-static void entab_buffer(Buffer& buf, int tab_width) {
-    for (auto& l : buf.lines) {
-        size_t i = 0;
-        int col = 0;
-        while (i < l.size() && (l[i] == ' ' || l[i] == '\t')) {
-            if (l[i] == ' ') col++;
-            else col += tab_width - (col % tab_width);
-            i++;
+    size_t pos = 0;
+    while (pos < text.size()) {
+        while (pos < text.size() && text[pos] == ' ') ++pos;
+        if (pos >= text.size()) break;
+
+        size_t end = std::min(pos + static_cast<size_t>(width), text.size());
+        if (end < text.size()) {
+            size_t split = text.rfind(' ', end);
+            if (split != std::string::npos && split >= pos)
+                end = split;
         }
-        std::string out;
-        out.append(col / tab_width, '\t');
-        out.append(col % tab_width, ' ');
-        out += l.substr(i);
-        l = std::move(out);
+        if (end == pos) end = std::min(pos + static_cast<size_t>(width), text.size());
+
+        lines.push_back(text.substr(pos, end - pos));
+        pos = end;
     }
-    buf.modified = true;
+    if (lines.empty()) lines.emplace_back();
+    return lines;
 }
 
 static void show_help() {
     static const std::vector<std::string> text = {
         "INSERT mode (default):",
         "  ^S              Save",
-        "  ^X              Close buffer / exit (^X again to skip saving)",
+        "  ^X              Close buffer (^X again discards edits)",
         "  ^K              Cut line",
         "  ^U              Paste line",
         "  ^F              Search",
         "  ^G              This help (any mode)",
-        "  F2              Settings menu (any mode)",
+        "  F2              Settings and buffer tools (any mode)",
+        "  F2 > Soft wrap  Wrap the display without editing the file",
         "  Esc             Enter NORMAL mode",
-        "  Tab             Insert spaces (tab width)",
+        "  Tab             Insert spaces or a tab, per settings",
         "",
         "NORMAL mode (after Esc):",
         "  i a A I o O     Enter INSERT mode",
@@ -223,14 +229,16 @@ static void show_help() {
         "  n N             Next / previous search match",
         "",
         "Commands (: prompt):",
-        "  :w              Save",
-        "  :q              Quit",
-        "  :wq  :x         Save and quit",
+        "  :w              Save (prompts for a name if needed)",
+        "  :q              Close if saved",
+        "  :q!             Discard edits and close this buffer",
+        "  :wq  :x         Close only after a successful save",
         "  :e <file>       Open file (no argument reloads)",
         "  :e!             Discard changes and reload",
         "  :syntax on|off  Toggle syntax highlighting",
         "  :syntax <name>  Force syntax (auto = detect again)",
-        "  :entab  :detab  Leading spaces to tabs / tabs to spaces",
+        "  :entab          Convert indentation to tabs",
+        "  :detab          Expand every tab to spaces",
         "  :trim           Remove trailing whitespace",
         "  :config         Settings menu",
         "  :help           This help",
@@ -241,15 +249,13 @@ static void show_help() {
         "  ^X  :q          Close current buffer (quit on the last)",
         "",
         "q or Esc closes help. j/k or Up/Down scroll vertically.",
-        "Left/right or h/l scroll horizontally. Ctrl-C cancels.",
+        "PgUp/PgDn move by page. Ctrl-C cancels.",
     };
 
-    size_t longest = 0;
-    for (const auto& line : text)
-        longest = std::max(longest, line.size());
-
     int top = 0;
-    int left = 0;
+    int last_width = 0;
+    std::vector<std::string> rows;
+    std::vector<int> source_lines;
     bool running = true;
     while (running) {
         int H, W;
@@ -268,11 +274,31 @@ static void show_help() {
             continue;
         }
 
-        int visible_rows = wh - 2;
-        int max_top = std::max(0, static_cast<int>(text.size()) - visible_rows);
-        int max_left = std::max(0, static_cast<int>(longest) - (ww - 2));
+        const int width = ww - 2;
+        if (width != last_width) {
+            // Keep the top help entry in view when the keyboard changes size.
+            const int anchor = source_lines.empty() ? 0 : source_lines[top];
+            rows.clear();
+            source_lines.clear();
+            for (int i = 0; i < static_cast<int>(text.size()); ++i) {
+                if (i == anchor) top = static_cast<int>(rows.size());
+                std::string entry = text[i];
+                if (width < 48 && entry.compare(0, 2, "  ") == 0) {
+                    // Collapse alignment padding, keeping every word of the entry.
+                    const auto separator = entry.find("  ", 2);
+                    if (separator != std::string::npos)
+                        entry.replace(separator, entry.find_first_not_of(' ', separator) - separator, "  ");
+                }
+                for (const auto& part : wrap_text(entry, width)) {
+                    rows.push_back(part);
+                    source_lines.push_back(i);
+                }
+            }
+            last_width = width;
+        }
+        const int visible_rows = wh - 2;
+        const int max_top = std::max(0, static_cast<int>(rows.size()) - visible_rows);
         top = std::min(top, max_top);
-        left = std::min(left, max_left);
 
         int wy = (H - wh) / 2;
         int wx = (W - ww) / 2;
@@ -290,14 +316,10 @@ static void show_help() {
 
         for (int row = 1; row < wh - 1; ++row) {
             int i = top + row - 1;
-            if (i >= static_cast<int>(text.size())) break;
-            const std::string visible =
-                left < static_cast<int>(text[i].size())
-                    ? text[i].substr(static_cast<size_t>(left),
-                                     static_cast<size_t>(ww - 2))
-                    : std::string();
-            mvwaddnstr(win, row, 1, visible.c_str(), ww - 2);
+            if (i >= static_cast<int>(rows.size())) break;
+            mvwaddnstr(win, row, 1, rows[i].c_str(), width);
         }
+        mvwaddstr(win, wh - 1, 2, width >= 23 ? " j/k scroll  q close " : " q close ");
         wrefresh(win);
 
         int ch = wgetch(win);
@@ -307,10 +329,8 @@ static void show_help() {
         else if (ch == KEY_DOWN || ch == 'j') { if (top < max_top) ++top; }
         else if (ch == KEY_PPAGE) top = std::max(0, top - visible_rows);
         else if (ch == KEY_NPAGE) top = std::min(max_top, top + visible_rows);
-        else if (ch == KEY_LEFT || ch == 'h') { if (left > 0) --left; }
-        else if (ch == KEY_RIGHT || ch == 'l') { if (left < max_left) ++left; }
-        else if (ch == KEY_HOME) left = 0;
-        else if (ch == KEY_END) left = max_left;
+        else if (ch == KEY_HOME) top = 0;
+        else if (ch == KEY_END) top = max_top;
         else if (ch == KEY_RESIZE) {
             clearok(stdscr, TRUE);
             erase();
@@ -321,7 +341,9 @@ static void show_help() {
     refresh();
 }
 
-static void config_menu(Config& cfg) {
+static void config_menu(Config& cfg, Buffer& buf, std::string& message) {
+    enum { SoftWrap = 6, TextWidth, SyntaxChoice, Mouse, ReloadSyntax,
+           Entab, Detab, Trim, SaveSettings, CloseMenu, N };
     const char* items[] = {
         "Tab width",
         "Line numbers",
@@ -329,10 +351,14 @@ static void config_menu(Config& cfg) {
         "Syntax highlighting",
         "Tab key inserts",
         "Hard wrap",
+        "Soft wrap",
         "Text width",
         "Syntax",
         "Mouse",
         "Reload nanorc",
+        "Tools / Entab",
+        "Tools / Detab",
+        "Tools / Trim",
         "Save settings",
         "Close",
     };
@@ -343,42 +369,24 @@ static void config_menu(Config& cfg) {
         "Enable or disable syntax matching and color highlighting.",
         "Choose spaces or a literal tab character for the Tab key.",
         "Split document lines at the configured text width while editing.",
-        "Column limit used by hard wrapping. It does not soft-wrap display.",
+        "Display long lines across rows without inserting line breaks. Hard wrap is independent.",
+        "Column limit for hard wrapping. Soft wrap uses the screen width.",
         "Select a loaded syntax definition, or Auto for filename detection.",
         "Enable or disable mouse reporting and pointer navigation.",
         "Reload syntax definitions from the application syntax directory.",
+        "Convert indentation to tabs in the entire current buffer.",
+        "Expand every tab to spaces in the entire current buffer.",
+        "Remove trailing spaces and tabs from the entire current buffer.",
         "Write the current settings to ~/.config/fate/fate.conf.",
         "Close this menu and return to the editor.",
     };
-    const int N = 12;
+    static_assert(sizeof(items) / sizeof(*items) == N);
+    static_assert(sizeof(descriptions) / sizeof(*descriptions) == N);
+    bool confirm_tool = false;
     int sel = 0;
     int top = 0;
     std::string feedback;
     bool running = true;
-
-    const auto wrap_text = [](const std::string& text, int width) {
-        std::vector<std::string> lines;
-        if (width < 1) return lines;
-
-        size_t pos = 0;
-        while (pos < text.size()) {
-            while (pos < text.size() && text[pos] == ' ') ++pos;
-            if (pos >= text.size()) break;
-
-            size_t end = std::min(pos + static_cast<size_t>(width), text.size());
-            if (end < text.size()) {
-                size_t split = text.rfind(' ', end);
-                if (split != std::string::npos && split >= pos)
-                    end = split;
-            }
-            if (end == pos) end = std::min(pos + static_cast<size_t>(width), text.size());
-
-            lines.push_back(text.substr(pos, end - pos));
-            pos = end;
-        }
-        if (lines.empty()) lines.emplace_back();
-        return lines;
-    };
 
     while (running) {
         int H, W;
@@ -399,7 +407,7 @@ static void config_menu(Config& cfg) {
         const std::vector<std::string> detail_lines = wrap_text(detail, detail_width);
         const int detail_rows = static_cast<int>(detail_lines.size());
         const int max_height = H - 2;
-        const int visible_rows = std::min(N, max_height - detail_rows - 5);
+        const int visible_rows = std::min<int>(N, max_height - detail_rows - 5);
         if (visible_rows < 1) {
             erase();
             mvaddnstr(0, 0, "Terminal too small to display settings and full descriptions.", W);
@@ -449,10 +457,11 @@ static void config_menu(Config& cfg) {
             if (i == 3) val = cfg.syntax_on ? "[on]" : "[off]";
             if (i == 4) val = cfg.expand_tab ? "[spaces]" : "[tab char]";
             if (i == 5) val = cfg.hard_wrap ? "[on]" : "[off]";
-            if (i == 6) val = std::to_string(cfg.text_width);
-            if (i == 7) val = cfg.syntax_name.empty() ? "[auto]"
+            if (i == SoftWrap) val = cfg.soft_wrap ? "[on]" : "[off]";
+            if (i == TextWidth) val = std::to_string(cfg.text_width);
+            if (i == SyntaxChoice) val = cfg.syntax_name.empty() ? "[auto]"
                               : "[" + cfg.syntax_name + "]";
-            if (i == 8) val = cfg.mouse ? "[on]" : "[off]";
+            if (i == Mouse) val = cfg.mouse ? "[on]" : "[off]";
             if (!val.empty() && static_cast<int>(val.size()) < mw - 3) {
                 const int vp = get_pair(FATE_TEAL, FATE_SURFACE);
                 wattron(win, COLOR_PAIR(vp) | A_BOLD);
@@ -472,15 +481,32 @@ static void config_menu(Config& cfg) {
                        detail_lines[row].c_str(), detail_width);
         wattroff(win, COLOR_PAIR(detail_pair));
 
-        const std::string keys = "Arrows move/change  Enter apply  Esc close";
+        const std::string keys = confirm_tool ? "y apply  other key cancel"
+            : detail_width >= 42
+            ? "Arrows move/change  Enter apply  Esc close"
+            : "Arrows  Enter OK  Esc close";
         const int hint_pair = get_pair(FATE_PEACH, FATE_SURFACE);
         wattron(win, COLOR_PAIR(hint_pair));
         mvwaddnstr(win, mh - 2, 1, keys.c_str(), detail_width);
         wattroff(win, COLOR_PAIR(hint_pair));
+        touchwin(stdscr);
+        wnoutrefresh(stdscr);
         wrefresh(win);
 
         const int ch = wgetch(win);
         delwin(win);
+        if (confirm_tool && ch != KEY_RESIZE) {
+            confirm_tool = false;
+            if (ch == 'y' || ch == 'Y') {
+                const auto tool = sel == Entab ? TextTool::Entab
+                                : sel == Detab ? TextTool::Detab : TextTool::Trim;
+                message = run_tool(buf, cfg, tool);
+                break;
+            }
+            feedback = "Tool cancelled";
+            message = feedback;
+            continue;
+        }
         if (ch == 27 || ch == 'q' || ch == 3) running = false;
         else if (ch == KEY_RESIZE) {
             clearok(stdscr, TRUE);
@@ -496,12 +522,12 @@ static void config_menu(Config& cfg) {
                 cfg.tab_width = std::max(1, std::min(16, cfg.tab_width));
                 feedback = "Tab width: " + std::to_string(cfg.tab_width);
             }
-            if (sel == 6) {
+            if (sel == TextWidth) {
                 cfg.text_width += 4 * dir;
                 cfg.text_width = std::max(8, std::min(512, cfg.text_width));
                 feedback = "Text width: " + std::to_string(cfg.text_width);
             }
-            if (sel == 7) {
+            if (sel == SyntaxChoice) {
                 std::vector<std::string> names{""};
                 for (const auto& syntax : g_syntaxes)
                     if (!syntax.name.empty() &&
@@ -528,7 +554,9 @@ static void config_menu(Config& cfg) {
                 break;
             case 3:
                 cfg.syntax_on = !cfg.syntax_on;
-                feedback = std::string("Syntax highlighting ") + (cfg.syntax_on ? "enabled" : "disabled");
+                reload_nanorc(cfg);
+                feedback = cfg.syntax_on && !g_syntaxes.empty()
+                    ? "Syntax highlighting enabled" : g_nanorc_status;
                 break;
             case 4:
                 cfg.expand_tab = !cfg.expand_tab;
@@ -538,23 +566,35 @@ static void config_menu(Config& cfg) {
                 cfg.hard_wrap = !cfg.hard_wrap;
                 feedback = std::string("Hard wrap ") + (cfg.hard_wrap ? "enabled" : "disabled");
                 break;
-            case 8:
+            case SoftWrap:
+                cfg.soft_wrap = !cfg.soft_wrap;
+                feedback = cfg.soft_wrap ? "Soft wrap enabled" : "Soft wrap disabled";
+                if (cfg.hard_wrap) feedback += ". Hard wrap still edits lines.";
+                break;
+            case Mouse:
                 cfg.mouse = !cfg.mouse;
                 feedback = std::string("Mouse support ") + (cfg.mouse ? "enabled" : "disabled");
                 break;
-            case 9:
+            case ReloadSyntax:
                 reload_nanorc(cfg);
                 feedback = g_nanorc_status;
                 break;
-            case 10:
-                feedback = save_config(cfg) ? "Settings saved to ~/.config/fate/fate.conf"
-                                            : "Could not save settings. Check HOME and permissions.";
+            case Entab:
+            case Detab:
+            case Trim:
+                confirm_tool = true;
+                feedback = std::string(items[sel]) + " - " + descriptions[sel] + " Apply now?";
                 break;
-            case 11:
+            case SaveSettings:
+                feedback = save_config(cfg) ? "Settings saved to ~/.config/fate/fate.conf"
+                                             : "Could not save settings. Check the account home and permissions.";
+                break;
+            case CloseMenu:
                 running = false;
                 break;
             }
         }
+        if (!confirm_tool && !feedback.empty()) message = feedback;
     }
     apply_mouse(cfg);
     touchwin(stdscr);
@@ -617,20 +657,12 @@ int main(int argc, char** argv) {
     std::string prompt;
 
     bool running = true;
+    bool confirm_discard = false;
     size_t cur = 0;
     while (running) {
         Buffer& buf = buffers[cur];
         int H, W; getmaxyx(stdscr, H, W);
-        int edit_h = H - 3;
-        if (buf.cy < buf.top) buf.top = buf.cy;
-        if (buf.cy >= buf.top + edit_h) buf.top = buf.cy - edit_h + 1;
-
-        int gutter = cfg.line_numbers ? 6 : 0;
-        int text_w = W - gutter;
-        if (text_w < 1) text_w = 1;
-        if (buf.cx < buf.left) buf.left = buf.cx;
-        if (buf.cx >= buf.left + text_w) buf.left = buf.cx - text_w + 1;
-        if (buf.left < 0) buf.left = 0;
+        const int edit_h = std::max(0, H - 3);
 
         const Syntax* active = nullptr;
         if (cfg.syntax_on) {
@@ -642,13 +674,36 @@ int main(int argc, char** argv) {
                                           buf.lines.empty() ? "" : buf.lines.front());
         }
 
-        render_draw(buf, cfg, active, mode, prompt, message,
-                    (int)cur, (int)buffers.size());
+        if (confirm_discard)
+            message = W >= 40 ? "Unsaved! ^X discard  ^S save  Esc cancel"
+                              : "^X discard  ^S save  Esc cancel";
+        const auto view = render_draw(buf, cfg, active, mode, prompt, message,
+                                      (int)cur, (int)buffers.size());
         prompt.clear();
 
         int ch = getch();
-        if (ch == KEY_F(2)) { config_menu(cfg); reload_nanorc(cfg);
-                              message = g_nanorc_status; continue; }
+        if (ch == KEY_RESIZE) continue;
+        if (confirm_discard) {
+            confirm_discard = false;
+            if (ch == 24) {
+                close_buffer(buffers, cur, running);
+                message = "Changes discarded";
+                continue;
+            }
+            if (ch != 19) {
+                message = "Close cancelled";
+                continue;
+            }
+        }
+        if (ch == 24) {                                        // ^X
+            if (buf.modified) confirm_discard = true;
+            else {
+                close_buffer(buffers, cur, running);
+                message.clear();
+            }
+            continue;
+        }
+        if (ch == KEY_F(2)) { config_menu(cfg, buf, message); continue; }
         if (ch == KEY_F(3)) {
             cur = (cur + 1) % buffers.size();
             message = "Buffer " + std::to_string(cur + 1) + "/" +
@@ -662,30 +717,16 @@ int main(int argc, char** argv) {
             continue;
         }
         if (ch == 7) { show_help(); continue; }
-        if (ch == KEY_RESIZE) continue;
 
         if (ch == KEY_MOUSE) {
             MEVENT ev;
             if (getmouse(&ev) == OK) {
                 if (ev.bstate & (BUTTON1_PRESSED | BUTTON1_RELEASED | BUTTON1_CLICKED)) {
-                    if (ev.y >= 0 && ev.y < edit_h) {
-                        int line_i = buf.top + ev.y;
-                        if (line_i >= 0 && line_i < buf.num_lines()) {
-                            buf.cy = line_i;
-                            int cx = ev.x - gutter + buf.left;
-                            if (cx < 0) cx = 0;
-                            if (cx > (int)buf.lines[line_i].size())
-                                cx = (int)buf.lines[line_i].size();
-                            buf.cx = cx;
-                        }
-                    }
-                }
-                else if (ev.bstate & BUTTON4_PRESSED) {
-                    for (int i = 0; i < 3 && buf.cy > 0; ++i) buf.move_up();
-                }
-                else if (ev.bstate & BUTTON5_PRESSED) {
-                    for (int i = 0; i < 3 && buf.cy + 1 < buf.num_lines(); ++i)
-                        buf.move_down();
+                    view.place_cursor(buf, cfg, ev.y, ev.x);
+                } else if (ev.bstate & BUTTON4_PRESSED) {
+                    view.move_vertical(buf, cfg, -3);
+                } else if (ev.bstate & BUTTON5_PRESSED) {
+                    view.move_vertical(buf, cfg, 3);
                 }
             }
             continue;
@@ -700,25 +741,12 @@ int main(int argc, char** argv) {
             continue;
         }
 
+        if (ch == 19) {                                        // ^S
+            save_buffer(buf, message);
+            continue;
+        }
+
         if (mode == MODE_INSERT) {
-            if (ch == 19) {                                    // ^S
-                if (buf.filename.empty()) {
-                    std::string name;
-                    if (prompt_line("Save as: ", name) && !name.empty())
-                        buf.save(name);
-                } else buf.save();
-                message = "Saved " + buf.filename;
-                continue;
-            }
-            if (ch == 24) {                                    // ^X
-                if (buf.modified) {
-                    int ch2 = getch();
-                    if (ch2 == 24) close_buffer(buffers, cur, running);
-                    else message = "Not saved (^X again to close without saving)";
-                    continue;
-                }
-                close_buffer(buffers, cur, running); continue;
-            }
             if (ch == 11) { buf.push_undo(); buf.cut_line();   message = "Line cut";   continue; }
             if (ch == 21) { buf.push_undo(); buf.paste_clip(); message = "Pasted";     continue; }
             if (ch == 6)  {                                    // ^F
@@ -733,14 +761,14 @@ int main(int argc, char** argv) {
             if (ch == KEY_BACKSPACE || ch == 127 || ch == 8 || ch == KEY_DC ||
                 ch == '\t' || (ch >= 32 && ch < 127) || ch == '\n' || ch == '\r')
                 buf.push_undo();
-            if      (ch == KEY_UP)     buf.move_up();
-            else if (ch == KEY_DOWN)   buf.move_down();
+            if      (ch == KEY_UP)     view.move_vertical(buf, cfg, -1);
+            else if (ch == KEY_DOWN)   view.move_vertical(buf, cfg, 1);
             else if (ch == KEY_LEFT)   buf.move_left();
             else if (ch == KEY_RIGHT)  buf.move_right();
             else if (ch == KEY_HOME)   buf.move_line_start();
             else if (ch == KEY_END)    buf.move_line_end();
-            else if (ch == KEY_PPAGE)  for (int i = 0; i < edit_h; ++i) buf.move_up();
-            else if (ch == KEY_NPAGE)  for (int i = 0; i < edit_h; ++i) buf.move_down();
+            else if (ch == KEY_PPAGE)  view.move_vertical(buf, cfg, -edit_h);
+            else if (ch == KEY_NPAGE)  view.move_vertical(buf, cfg, edit_h);
             else if (ch == KEY_BACKSPACE || ch == 127 || ch == 8) buf.backspace();
             else if (ch == KEY_DC)     buf.delete_char();
             else if (ch == '\t') {
@@ -759,21 +787,6 @@ int main(int argc, char** argv) {
         }
         else if (mode == MODE_NORMAL) {
             switch (ch) {
-            case 19:
-                if (buf.filename.empty()) {
-                    std::string name;
-                    if (prompt_line("Save as: ", name) && !name.empty())
-                        buf.save(name);
-                } else buf.save();
-                message = "Saved " + buf.filename;
-                break;
-            case 24:
-                if (buf.modified) {
-                    int ch2 = getch();
-                    if (ch2 == 24) close_buffer(buffers, cur, running);
-                    else message = "Not saved (^X again to close without saving)";
-                } else close_buffer(buffers, cur, running);
-                break;
             case 6: {
                 std::string q;
                 if (prompt_line("Search: ", q) && !q.empty()) {
@@ -795,8 +808,8 @@ int main(int argc, char** argv) {
                       inherit_indent(buf, cfg, buf.cy + 1);
                       buf.move_line_end();  mode = MODE_INSERT; break;
             case 'h': buf.move_left();      break;
-            case 'j': buf.move_down();      break;
-            case 'k': buf.move_up();        break;
+            case 'j': view.move_vertical(buf, cfg, 1); break;
+            case 'k': view.move_vertical(buf, cfg, -1); break;
             case 'l': buf.move_right();     break;
             case 'w': buf.move_word_right();break;
             case 'b': buf.move_word_left(); break;
@@ -823,11 +836,16 @@ int main(int argc, char** argv) {
             case ':': {
                 std::string cmd;
                 if (prompt_line(":", cmd)) {
-                    if      (cmd == "q")  close_buffer(buffers, cur, running);
-                    else if (cmd == "w")  { if (!buf.filename.empty()) buf.save(); }
-                    else if (cmd == "wq" || cmd == "x") {
-                        if (!buf.filename.empty()) buf.save();
-                        close_buffer(buffers, cur, running);
+                    if (cmd == "q" || cmd == "q!") {
+                        if (buf.modified && cmd == "q")
+                            message = "Unsaved! :w save  :q! discard";
+                        else {
+                            close_buffer(buffers, cur, running);
+                            message.clear();
+                        }
+                    } else if (cmd == "w" || cmd == "wq" || cmd == "x") {
+                        if (save_buffer(buf, message) && cmd != "w")
+                            close_buffer(buffers, cur, running);
                     } else if (cmd == "n") {
                         cur = (cur + 1) % buffers.size();
                         message = "Buffer " + std::to_string(cur + 1) + "/" +
@@ -839,7 +857,7 @@ int main(int argc, char** argv) {
                                   std::to_string(buffers.size()) + ": " +
                                   buffers[cur].filename;
                     } else if (cmd == "help") show_help();
-                    else if (cmd == "config") config_menu(cfg);
+                    else if (cmd == "config") config_menu(cfg, buf, message);
                     else if (cmd == "syntax on") {
                         cfg.syntax_on = true;
                         reload_nanorc(cfg);
@@ -868,21 +886,9 @@ int main(int argc, char** argv) {
                             message = "Unknown syntax: " + name;
                         }
                     }
-                    else if (cmd == "trim") {
-                        buf.push_undo();
-                        trim_trailing_ws(buf);
-                        message = "Trailing whitespace removed";
-                    }
-                    else if (cmd == "detab") {
-                        buf.push_undo();
-                        detab_buffer(buf, cfg.tab_width);
-                        message = "Tabs converted to spaces";
-                    }
-                    else if (cmd == "entab") {
-                        buf.push_undo();
-                        entab_buffer(buf, cfg.tab_width);
-                        message = "Leading spaces converted to tabs";
-                    }
+                    else if (cmd == "trim") message = run_tool(buf, cfg, TextTool::Trim);
+                    else if (cmd == "detab") message = run_tool(buf, cfg, TextTool::Detab);
+                    else if (cmd == "entab") message = run_tool(buf, cfg, TextTool::Entab);
                     else if (cmd == "e" || cmd == "e!" ||
                              cmd.rfind("e ", 0) == 0 || cmd.rfind("e! ", 0) == 0) {
                         bool force = (cmd == "e!" || cmd.rfind("e! ", 0) == 0);

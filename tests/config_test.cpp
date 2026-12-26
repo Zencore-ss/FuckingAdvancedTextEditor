@@ -31,6 +31,7 @@ int main() {
         config << "nanorc /usr/share/nano/*.nanorc\n";
         config << "tab_width 8\n";
         config << "text_width 120\n";
+        config << "soft_wrap 1\n";
         config << "line_numbers 0\n";
         config << "syntax_on 1\n";
         config << "mouse 1\n";
@@ -55,6 +56,7 @@ int main() {
     ok &= !cfg.line_numbers;
     ok &= cfg.syntax_on;
     ok &= cfg.text_width == 120;
+    ok &= cfg.soft_wrap && !cfg.hard_wrap;
     ok &= cfg.mouse;
     ok &= default_nanorc_path() == expected;
 
@@ -65,6 +67,8 @@ int main() {
     std::ostringstream contents;
     contents << saved.rdbuf();
     const std::string saved_text = contents.str();
+    ok &= saved_text.find("soft_wrap 1\n") != std::string::npos;
+    ok &= load_config_from_home(home.string()).soft_wrap;
     ok &= saved_text.find("nanorc") == std::string::npos;
     ok &= saved_text.find("tab_width 8") != std::string::npos;
     ok &= saved_text.find("syntax shell") != std::string::npos;
@@ -75,6 +79,7 @@ int main() {
     }
     const Config termux_default = load_config_from_home(home.string(), false);
     ok &= !termux_default.mouse;
+    ok &= !termux_default.soft_wrap;
 
     {
         std::ofstream config(home / ".config" / "fate" / "fate.conf");

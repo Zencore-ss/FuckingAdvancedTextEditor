@@ -7,6 +7,7 @@ struct Config {
     bool auto_indent   = true;
     bool syntax_on     = true;
     bool expand_tab    = true;
+    bool soft_wrap     = false;
     bool hard_wrap     = false;
     int  text_width    = 80;
     std::string syntax_name;
