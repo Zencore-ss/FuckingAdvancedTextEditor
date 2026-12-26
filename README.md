@@ -115,6 +115,10 @@ discard, Ctrl-S to save and keep editing, or Esc to cancel.
 
 ## Configuration
 
+F2 and `:config` keep the most recent action's feedback visible when you
+return to the editor. Select Reload nanorc to refresh syntax definitions
+and see how many loaded.
+
 fate stores settings in `~/.config/fate/fate.conf` (written automatically
 when you save settings from the F2 menu). Options:
 

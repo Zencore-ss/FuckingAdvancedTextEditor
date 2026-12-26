@@ -374,7 +374,7 @@ static void show_help() {
     refresh();
 }
 
-static void config_menu(Config& cfg) {
+static void config_menu(Config& cfg, std::string& message) {
     const char* items[] = {
         "Tab width",
         "Line numbers",
@@ -501,11 +501,15 @@ static void config_menu(Config& cfg) {
                        detail_lines[row].c_str(), detail_width);
         wattroff(win, COLOR_PAIR(detail_pair));
 
-        const std::string keys = "Arrows move/change  Enter apply  Esc close";
+        const std::string keys = detail_width >= 42
+            ? "Arrows move/change  Enter apply  Esc close"
+            : "Arrows  Enter OK  Esc close";
         const int hint_pair = get_pair(FATE_PEACH, FATE_SURFACE);
         wattron(win, COLOR_PAIR(hint_pair));
         mvwaddnstr(win, mh - 2, 1, keys.c_str(), detail_width);
         wattroff(win, COLOR_PAIR(hint_pair));
+        touchwin(stdscr);
+        wnoutrefresh(stdscr);
         wrefresh(win);
 
         const int ch = wgetch(win);
@@ -557,7 +561,9 @@ static void config_menu(Config& cfg) {
                 break;
             case 3:
                 cfg.syntax_on = !cfg.syntax_on;
-                feedback = std::string("Syntax highlighting ") + (cfg.syntax_on ? "enabled" : "disabled");
+                reload_nanorc(cfg);
+                feedback = cfg.syntax_on && !g_syntaxes.empty()
+                    ? "Syntax highlighting enabled" : g_nanorc_status;
                 break;
             case 4:
                 cfg.expand_tab = !cfg.expand_tab;
@@ -577,13 +583,14 @@ static void config_menu(Config& cfg) {
                 break;
             case 10:
                 feedback = save_config(cfg) ? "Settings saved to ~/.config/fate/fate.conf"
-                                            : "Could not save settings. Check HOME and permissions.";
+                                             : "Could not save settings. Check the account home and permissions.";
                 break;
             case 11:
                 running = false;
                 break;
             }
         }
+        if (!feedback.empty()) message = feedback;
     }
     apply_mouse(cfg);
     touchwin(stdscr);
@@ -701,8 +708,7 @@ int main(int argc, char** argv) {
             }
             continue;
         }
-        if (ch == KEY_F(2)) { config_menu(cfg); reload_nanorc(cfg);
-                              message = g_nanorc_status; continue; }
+        if (ch == KEY_F(2)) { config_menu(cfg, message); continue; }
         if (ch == KEY_F(3)) {
             cur = (cur + 1) % buffers.size();
             message = "Buffer " + std::to_string(cur + 1) + "/" +
@@ -869,7 +875,7 @@ int main(int argc, char** argv) {
                                   std::to_string(buffers.size()) + ": " +
                                   buffers[cur].filename;
                     } else if (cmd == "help") show_help();
-                    else if (cmd == "config") config_menu(cfg);
+                    else if (cmd == "config") config_menu(cfg, message);
                     else if (cmd == "syntax on") {
                         cfg.syntax_on = true;
                         reload_nanorc(cfg);
