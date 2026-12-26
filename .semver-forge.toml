@@ -27,5 +27,8 @@ perf = "patch"
 revert = "patch"
 
 [sync]
-targets = []
+targets = [
+  { type = "text-pattern", file = "fate.1", pattern = '"fate {version}"' },
+  { type = "text-pattern", file = "fate.1", pattern = "as of fate {version}." },
+]
 
