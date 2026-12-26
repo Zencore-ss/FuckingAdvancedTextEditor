@@ -16,7 +16,7 @@ cohesive pastel color palette.
 - Runtime config menu (F2) - no config file editing needed
 - Auto-indent on Enter, `o`, and `O`
 - Search with wrap-around, repeat with `n` / `N`
-- Multiple buffers: `fate *.cpp docs/*.md` opens them all; F3/F4 or
+- Multiple buffers: `fate *.cpp docs/*.md` opens them all; Ctrl-N/Ctrl-P or
   `:n` / `:prev` to switch, `^X` / `:q` closes one buffer
 - `:e <file>` to open another file, `:e!` to discard and reload
 - `:syntax on|off` to toggle highlighting at runtime
@@ -74,7 +74,9 @@ hand: https://github.com/Zencore-ss/semver-forge
 Multiple files: `fate a.txt b.txt` - or `fate *`, `fate */*`, `fate "*/*"`.
 The shell expands globs, and fate expands quoted ones itself (sorted);
 directories are skipped. Each file gets its own buffer with its own
-cursor, scroll, undo history, and clipboard. F3/F4 switch buffers,
+cursor, scroll, undo history, and clipboard. In either mode, Alt+Right,
+Ctrl-N or F3 selects the next buffer. Alt+Left, Ctrl-P or F4 selects the
+previous one. Use Ctrl-N/P if your terminal intercepts Alt+arrows.
 `:n` / `:prev` do the same, and `^X` / `:q` close the current buffer
 (quitting on the last one). Every file is loaded into memory at startup.
 

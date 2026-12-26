@@ -244,7 +244,8 @@ static void show_help() {
         "  :help           This help",
         "",
         "Buffers (fate file1 file2 ...):",
-        "  F3 / F4         Next / previous buffer",
+        "  Alt+Right / ^N  Next buffer (also F3)",
+        "  Alt+Left / ^P   Previous buffer (also F4)",
         "  :n  :prev       Same via the : prompt",
         "  ^X  :q          Close current buffer (quit on the last)",
         "",
@@ -614,6 +615,9 @@ int main(int argc, char** argv) {
     noecho();
     keypad(stdscr, TRUE);
     set_escdelay(25);
+    // Let ncurses decode Termux/xterm modified arrows before handling Esc.
+    define_key("\033[1;3C", KEY_F(3));
+    define_key("\033[1;3D", KEY_F(4));
     curs_set(1);
     palette_init();
     bkgd(COLOR_PAIR(get_pair(FATE_TEXT, FATE_BASE)));
@@ -653,7 +657,7 @@ int main(int argc, char** argv) {
     Mode mode = MODE_INSERT;
     std::string message = "Welcome to FATE  ·  ^S save  ·  ^X exit  ·  F2 config";
     if (buffers.size() > 1)
-        message = std::to_string(buffers.size()) + " files  ·  F3/F4 switch  ·  ^X closes one";
+        message = std::to_string(buffers.size()) + " files  ·  ^N next  ^P previous  ·  ^X closes one";
     std::string prompt;
 
     bool running = true;
@@ -704,13 +708,13 @@ int main(int argc, char** argv) {
             continue;
         }
         if (ch == KEY_F(2)) { config_menu(cfg, buf, message); continue; }
-        if (ch == KEY_F(3)) {
+        if (ch == KEY_F(3) || ch == 14) {                      // Alt+Right / ^N
             cur = (cur + 1) % buffers.size();
             message = "Buffer " + std::to_string(cur + 1) + "/" +
                       std::to_string(buffers.size()) + ": " + buffers[cur].filename;
             continue;
         }
-        if (ch == KEY_F(4)) {
+        if (ch == KEY_F(4) || ch == 16) {                      // Alt+Left / ^P
             cur = (cur + buffers.size() - 1) % buffers.size();
             message = "Buffer " + std::to_string(cur + 1) + "/" +
                       std::to_string(buffers.size()) + ": " + buffers[cur].filename;
