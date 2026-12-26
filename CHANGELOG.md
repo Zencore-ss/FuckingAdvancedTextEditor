@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.7.0]
+
+### Features
+
+- add a persistent display-only soft wrap option to F2 (e6ec486f)
+- map wrapped display rows to source lines for rendering, navigation and clicks (d7203f6b)
+- expose confirmed, undoable whitespace tools in the settings menu (9832d59d)
+- wrap Help entries to the terminal width and keep scroll guidance visible (6bd8bc76)
+
+### Fixes
+
+- stage saves privately and preserve existing file access bits (6572cfd8)
+- keep the cursor valid and undo history intact across whitespace commands (25ceee2a)
+- preserve settings feedback when leaving F2 and :config (21e31813)
+- show complete shortcuts for the active editing mode and terminal width (3910c0f8)
+- use light text on the status bar with a standard terminal color fallback (e57b8b8d)
+- require explicit discard before closing an unsaved buffer (a7456e8f)
+- report cancelled and failed saves and keep the edited buffer open (d02c5da9)
+- preserve the original file on incomplete writes and temporary file conflicts (ac744a15)
+
+### Maintenance
+
+- v0.6.2 (7a34e3f4)
+
+
 ## [0.6.2]
 
 ### Fixes
