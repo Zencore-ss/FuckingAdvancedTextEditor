@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.6.2]
+
+### Fixes
+
+- preserve saved Termux mouse setting (3b8e09f9)
+- resolve config home from account database (88525405)
+- restore executable permission on build script (b1c1587e)
+- preserve original FATE build rules after source relocation (4591be9b)
+- correct FATE identity strings and repository guidance (c1cd8cf0)
+- correct FATE install paths and custom flag handling (fcd2ec74)
+- preserve FATE syntax paths with custom compiler flags (13b64551)
+
+### Documentation
+
+- restore exact agent notebook heading (2bfd5d65)
+- define protected version files and owner authority (236eb0b4)
+- correct FATE syntax path and configuration manual (21534ae9)
+- remove unsupported FATE platform and path claims (707b03f1)
+- correct FATE contributor guidance and section structure (65423786)
+- AGENT-NOTEBOOK.md (6259aedf)
+- clarify SemVer Forge and notebook governance (ce6a5188)
+- archive original Navi design prompt and terminal recording (8e8b8e93)
+- align roadmap and verify syntax build flags (2dfd741d)
+- correct FATE repository layout guidance (13f10bba)
+- document FATE identity and preserve nano provenance (7f6dcc91)
+
+### Maintenance
+
+- point static analysis at FATE source directory (5f08ced1)
+- move historical Navi artifacts into archive (6f65a1d7)
+- move historical Navi artifacts into archive (8d5cd576)
+- establish FATE source and nano asset layout (ee90c03f)
+- upped the version. ps do not manualy update changelog (98034a6e)
+
+
 ## [0.6.1]
 
 ### Fixes
