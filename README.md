@@ -92,7 +92,7 @@ Normal mode:
     u    Undo          ^R   Redo
     ^S   Save          ^X   Exit          ^F   Find
     n    Next match    N    Previous match
-    :w   Save          :q   Quit          :wq  Save + quit
+    :w   Save          :q   Quit          :wq / :x  Save + close
     :e <file>  Open file (:e! discards changes)
     :syntax on|off   Toggle highlighting
     :syntax <name>   Force syntax (:syntax auto detects again)
@@ -100,6 +100,10 @@ Normal mode:
     :trim      Remove trailing whitespace (whole file)
     :config  Open settings menu
     :help    Key-binding cheat sheet
+
+Ctrl-S, `:w`, `:wq` and `:x` prompt for a filename in an unnamed buffer.
+Cancelling or entering an empty name leaves the edits open. A failed write
+shows an error and keeps the buffer open, including with `:wq` and `:x`.
 
 ## Configuration
 

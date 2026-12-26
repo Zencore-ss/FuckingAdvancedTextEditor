@@ -193,13 +193,15 @@ Commands are entered from Normal mode after
 .BR : .
 .TP
 .B :w
-Save the current file.
+Save the current file. All save commands prompt for a name if needed.
+Esc, Ctrl-C or an empty name cancels the save.
 .TP
 .B :q
 Quit.
 .TP
 .BR :wq " " :x
-Save and quit.
+Save and close the current buffer. A cancelled or failed save leaves the
+buffer open with its edits intact.
 .TP
 .BI :e " file"
 Open another file. Refuses when the current buffer has unsaved changes.

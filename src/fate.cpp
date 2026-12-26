@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <locale.h>
 #include <cstdlib>
+#include <cerrno>
 #include <cstring>
 #include <algorithm>
 #include <vector>
@@ -123,6 +124,21 @@ static bool prompt_line(const std::string& label, std::string& out) {
     }
 }
 
+static bool save_buffer(Buffer& buf, std::string& message) {
+    std::string name = buf.filename;
+    if (name.empty() && (!prompt_line("Save as: ", name) || name.empty())) {
+        message = "Save cancelled";
+        return false;
+    }
+    if (!buf.save(name)) {
+        const int error = errno;
+        message = std::string("Save failed: ") + std::strerror(error) + " (" + name + ")";
+        return false;
+    }
+    message = "Saved " + buf.filename;
+    return true;
+}
+
 static void inherit_indent(Buffer& buf, const Config& cfg, int src_line) {
     if (!cfg.auto_indent) return;
     if (src_line < 0 || src_line >= buf.num_lines()) return;
@@ -223,9 +239,9 @@ static void show_help() {
         "  n N             Next / previous search match",
         "",
         "Commands (: prompt):",
-        "  :w              Save",
+        "  :w              Save (prompts for a name if needed)",
         "  :q              Quit",
-        "  :wq  :x         Save and quit",
+        "  :wq  :x         Close only after a successful save",
         "  :e <file>       Open file (no argument reloads)",
         "  :e!             Discard changes and reload",
         "  :syntax on|off  Toggle syntax highlighting",
@@ -700,16 +716,12 @@ int main(int argc, char** argv) {
             continue;
         }
 
+        if (ch == 19) {                                        // ^S
+            save_buffer(buf, message);
+            continue;
+        }
+
         if (mode == MODE_INSERT) {
-            if (ch == 19) {                                    // ^S
-                if (buf.filename.empty()) {
-                    std::string name;
-                    if (prompt_line("Save as: ", name) && !name.empty())
-                        buf.save(name);
-                } else buf.save();
-                message = "Saved " + buf.filename;
-                continue;
-            }
             if (ch == 24) {                                    // ^X
                 if (buf.modified) {
                     int ch2 = getch();
@@ -759,14 +771,6 @@ int main(int argc, char** argv) {
         }
         else if (mode == MODE_NORMAL) {
             switch (ch) {
-            case 19:
-                if (buf.filename.empty()) {
-                    std::string name;
-                    if (prompt_line("Save as: ", name) && !name.empty())
-                        buf.save(name);
-                } else buf.save();
-                message = "Saved " + buf.filename;
-                break;
             case 24:
                 if (buf.modified) {
                     int ch2 = getch();
@@ -824,10 +828,9 @@ int main(int argc, char** argv) {
                 std::string cmd;
                 if (prompt_line(":", cmd)) {
                     if      (cmd == "q")  close_buffer(buffers, cur, running);
-                    else if (cmd == "w")  { if (!buf.filename.empty()) buf.save(); }
-                    else if (cmd == "wq" || cmd == "x") {
-                        if (!buf.filename.empty()) buf.save();
-                        close_buffer(buffers, cur, running);
+                    else if (cmd == "w" || cmd == "wq" || cmd == "x") {
+                        if (save_buffer(buf, message) && cmd != "w")
+                            close_buffer(buffers, cur, running);
                     } else if (cmd == "n") {
                         cur = (cur + 1) % buffers.size();
                         message = "Buffer " + std::to_string(cur + 1) + "/" +
