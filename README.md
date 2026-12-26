@@ -77,6 +77,9 @@ cursor, scroll, undo history, and clipboard. F3/F4 switch buffers,
 
 ## Keys
 
+The shortcut row follows the current mode and shows complete key labels
+that fit the terminal width. Use Ctrl-G for the full list.
+
 Insert mode:
     ^S   Save          ^X   Exit          ^K   Cut line
     ^U   Paste         ^F   Find          F2   Config

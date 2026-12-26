@@ -49,6 +49,26 @@ const LineStyle& style_for(const std::string& l, const Syntax* syn,
     return ins.first->second;
 }
 
+std::string shortcut_footer(Mode mode, int width) {
+    std::string text;
+    const std::string gap = width >= 78 ? "  " : " ";
+    const auto add = [&](const std::string& shortcut) {
+        const std::string item = text.empty() ? shortcut : gap + shortcut;
+        if (text.size() + item.size() <= static_cast<size_t>(width))
+            text += item;
+    };
+    add("^G Help");
+    add(mode == MODE_INSERT ? "Esc Normal" : "i Insert");
+    add("F2 Settings");
+    if (mode == MODE_NORMAL) add(": Command");
+    add("^S Save");
+    add("^X Close");
+    add("^F Find");
+    if (mode == MODE_INSERT) add("^K Cut" + gap + "^U Paste");
+    else add("u Undo");
+    return text;
+}
+
 } // namespace
 
 void render_clear_style_cache()
@@ -172,12 +192,8 @@ void render_draw(const Buffer& buf, const Config& cfg,
     int help_pair = get_pair(FATE_TEXT, FATE_MANTLE);
     attron(COLOR_PAIR(help_pair));
     mvhline(help_y, 0, ' ', W);
-    const char* help = (W >= 76)
-        ? " ^S Save   ^X Exit   ^K Cut   ^U Paste   ^F Find   F2 Settings   ^G Help   Esc Normal "
-        : (W >= 68)
-        ? " ^S Save  ^X Exit  ^K Cut  ^U Paste  ^F Find  F2 Settings  ^G Help "
-        : " F2 Settings  ^G Help  Esc Normal ";
-    mvaddnstr(help_y, 0, help, W);
+    const std::string help = shortcut_footer(mode, W);
+    mvaddnstr(help_y, 0, help.c_str(), W);
     attroff(COLOR_PAIR(help_pair));
 
     // cursor
