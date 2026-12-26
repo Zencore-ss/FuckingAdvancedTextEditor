@@ -2,6 +2,8 @@
 #include <string>
 #include <vector>
 
+enum class TextTool { Entab, Detab, Trim };
+
 struct Buffer {
     struct Snapshot {
         std::vector<std::string> lines;
@@ -28,6 +30,7 @@ struct Buffer {
     void push_undo();
     bool undo();
     bool redo();
+    bool apply_tool(TextTool tool, int tab_width);
 
     void insert_char(int ch);
     void insert_newline();

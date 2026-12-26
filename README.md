@@ -24,8 +24,9 @@ cohesive pastel color palette.
   the editor is opened without a file
 - Long lines scroll horizontally - the view follows the cursor
 - Optional hard wrap (nano-style fill) at a configurable text width
-- `:entab` / `:detab` - convert leading spaces to tabs and back (both
-  ways), `:trim` - strip trailing whitespace from the whole document
+- `:entab` converts indentation to tabs, `:detab` expands every tab to
+  spaces, and `:trim` strips trailing spaces and tabs. Each operation
+  affects the current buffer and creates one undo step if anything changed.
 - Ctrl-G or `:help` - key bindings wrap to the panel width on resize.
   Use the arrows or j/k to scroll, PgUp/PgDn for pages, Home/End to
   jump to the first or last entry, and q or Esc to close.
@@ -102,7 +103,8 @@ Normal mode:
     :e <file>  Open file (:e! discards changes)
     :syntax on|off   Toggle highlighting
     :syntax <name>   Force syntax (:syntax auto detects again)
-    :entab / :detab  Leading spaces <-> tabs (whole file)
+    :entab     Convert indentation to tabs (whole file)
+    :detab     Expand all tabs to spaces (whole file)
     :trim      Remove trailing whitespace (whole file)
     :config  Open settings menu
     :help    Key-binding cheat sheet

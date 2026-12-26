@@ -237,6 +237,8 @@ using
 Convert the leading whitespace of every line into tabs (padding the
 remainder with spaces) using
 .IR tab_width .
+Each of the three whitespace commands creates one undo step when it
+changes the buffer. A command with no changes leaves the undo history intact.
 .TP
 .B :config
 Open the settings menu.

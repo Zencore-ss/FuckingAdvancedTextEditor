@@ -46,7 +46,28 @@ static bool test_save(const std::filesystem::path& dir) {
     return buf.save() && !buf.modified && read_file(target) == "edited\ncontents";
 }
 
+static bool test_tools() {
+    Buffer buf;
+    buf.lines = {"    code \t", "    more", "  "};
+    const auto original = buf.lines;
+    buf.cx = 8;
+    if (!buf.apply_tool(TextTool::Entab, 4) || buf.lines[0] != "\tcode \t" ||
+        buf.lines[1] != "\tmore" || buf.cx != 5 || !buf.modified) return false;
+    if (buf.apply_tool(TextTool::Entab, 4) || buf.undo_stack.size() != 1) return false;
+    if (!buf.undo() || buf.lines != original || buf.cx != 8 || !buf.redo()) return false;
+    if (!buf.apply_tool(TextTool::Detab, 4) || buf.lines[0] != "    code    " ||
+        buf.cx != 8) return false;
+    buf.move_file_end();
+    if (!buf.apply_tool(TextTool::Trim, 4) || buf.lines[0] != "    code" ||
+        !buf.line().empty() || buf.cx != 0) return false;
+    return buf.undo() && buf.line() == "  " && buf.cx == 2;
+}
+
 int main() {
+    if (!test_tools()) {
+        std::cerr << "FAIL: buffer tools, cursor or undo\n";
+        return 1;
+    }
     char pattern[] = "/tmp/fate-buffer-test-XXXXXX";
     const char* dir = mkdtemp(pattern);
     if (!dir) return 1;

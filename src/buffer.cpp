@@ -1,4 +1,5 @@
 #include "buffer.h"
+#include <algorithm>
 #include <fstream>
 #include <cstdio>
 #include <cerrno>
@@ -36,6 +37,50 @@ bool Buffer::redo() {
     redo_stack.pop_back();
     modified = true;
     return true;
+}
+
+bool Buffer::apply_tool(TextTool tool, int tab_width) {
+    if (tab_width < 1) return false;
+    bool changed = false;
+    for (int row = 0; row < num_lines(); ++row) {
+        auto& text = lines[row];
+        std::string replacement;
+        int new_cx = cx;
+        if (tool == TextTool::Trim) {
+            const auto end = text.find_last_not_of(" \t");
+            replacement = end == std::string::npos ? "" : text.substr(0, end + 1);
+        } else if (tool == TextTool::Detab) {
+            if (text.find('\t') == std::string::npos) continue;
+            for (size_t i = 0; i < text.size(); ++i) {
+                if (text[i] == '\t')
+                    replacement.append(tab_width - replacement.size() % tab_width, ' ');
+                else
+                    replacement += text[i];
+                if (row == cy && static_cast<int>(i) + 1 == cx)
+                    new_cx = static_cast<int>(replacement.size());
+            }
+        } else {
+            int prefix = 0, col = 0;
+            for (char c : text) {
+                if (c != ' ' && c != '\t') break;
+                col += c == ' ' ? 1 : tab_width - col % tab_width;
+                ++prefix;
+            }
+            replacement.append(col / tab_width, '\t');
+            replacement.append(col % tab_width, ' ');
+            const int indent = static_cast<int>(replacement.size());
+            new_cx = cx >= prefix ? cx - prefix + indent : std::min(cx, indent);
+            replacement += text.substr(prefix);
+        }
+        if (replacement == text) continue;
+        // Take exactly one snapshot, immediately before the first actual edit.
+        if (!changed) push_undo();
+        changed = true;
+        text = std::move(replacement);
+        if (row == cy) cx = std::min(new_cx, static_cast<int>(text.size()));
+    }
+    if (changed) modified = true;
+    return changed;
 }
 
 bool Buffer::load(const std::string& path) {
