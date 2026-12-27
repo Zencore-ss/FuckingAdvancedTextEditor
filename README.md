@@ -170,8 +170,9 @@ do not support bracketed paste still send individual keystrokes.
 ### Saved settings
 
 FATE uses `~/.config/fate/fate.conf` under the account home directory.
-Use **Save settings** in F2 to write immediately. FATE also attempts to
-save settings on normal exit.
+Settings take effect in the current session immediately; saving is not
+required to apply them. Use **Save settings** in F2 to persist immediately.
+FATE also saves settings on normal exit and reports write failures.
 
     tab_width     integer, 1-16, default 4
     line_numbers  0 or 1, default 1

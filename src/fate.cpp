@@ -672,6 +672,7 @@ int main(int argc, char** argv) {
 
     if (bracketed_paste) disable_terminal_paste();
     endwin();
-    save_config(cfg);
+    if (!save_config(cfg))
+        std::fputs("FATE: could not save settings to account home.\n", stderr);
     return 0;
 }

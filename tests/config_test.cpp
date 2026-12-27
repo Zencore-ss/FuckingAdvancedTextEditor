@@ -98,6 +98,21 @@ int main() {
     ok &= bounded.tab_width == 1;
     ok &= bounded.text_width == 512;
 
+    for (bool enabled : {false, true}) {
+        Config flags;
+        flags.line_numbers = flags.auto_indent = flags.syntax_on = flags.expand_tab =
+            flags.hard_wrap = flags.soft_wrap = flags.mouse = enabled;
+        flags.tab_width = 7;
+        flags.text_width = 124;
+        ok &= save_config_to_home(flags, home.string());
+        const Config restored = load_config_from_home(home.string(), !enabled);
+        ok &= restored.line_numbers == enabled && restored.auto_indent == enabled &&
+            restored.syntax_on == enabled && restored.expand_tab == enabled &&
+            restored.hard_wrap == enabled && restored.soft_wrap == enabled &&
+            restored.mouse == enabled && restored.tab_width == 7 &&
+            restored.text_width == 124 && restored.syntax_name.empty();
+    }
+
     ok &= !save_config_to_home(cfg, "");
     ok &= !save_config_to_home(cfg, "relative-home");
 

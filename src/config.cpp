@@ -107,7 +107,7 @@ bool save_config_to_home(const Config& c, const std::string& home) {
     f << "text_width "   << c.text_width   << "\n";
     f << "syntax "       << c.syntax_name  << "\n";
     f << "mouse "        << c.mouse        << "\n";
-    f.flush();
+    f.close(); // Report delayed write failures as well.
     return static_cast<bool>(f);
 }
 
