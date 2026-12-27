@@ -2,6 +2,8 @@
 #include <string>
 #include <vector>
 
+enum class TextTool { Entab, Detab, Trim };
+
 struct Buffer {
     struct Snapshot {
         std::vector<std::string> lines;
@@ -11,6 +13,7 @@ struct Buffer {
     std::vector<std::string> lines{""};
     int  cy = 0, cx = 0;    // cursor (line, byte col)
     int  top = 0;           // scroll
+    int  wrap_offset = 0;   // first visible display column of the top wrapped line
     int  left = 0;          // horizontal scroll
     bool modified = false;
     std::string filename;
@@ -28,6 +31,7 @@ struct Buffer {
     void push_undo();
     bool undo();
     bool redo();
+    bool apply_tool(TextTool tool, int tab_width);
 
     void insert_char(int ch);
     void insert_newline();

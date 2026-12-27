@@ -22,11 +22,14 @@ cohesive pastel color palette.
 - `:syntax on|off` to toggle highlighting at runtime
 - `:syntax <name>` to force a syntax, settings-menu row to pick one when
   the editor is opened without a file
-- Long lines scroll horizontally - the view follows the cursor
+- Long lines scroll horizontally by default. F2 offers display-only soft wrap.
 - Optional hard wrap (nano-style fill) at a configurable text width
-- `:entab` / `:detab` - convert leading spaces to tabs and back (both
-  ways), `:trim` - strip trailing whitespace from the whole document
-- `:help` - scrollable key-binding cheat sheet
+- `:entab` converts indentation to tabs, `:detab` expands every tab to
+  spaces, and `:trim` strips trailing spaces and tabs. Each operation
+  affects the current buffer and creates one undo step if anything changed.
+- Ctrl-G or `:help` - key bindings wrap to the panel width on resize.
+  Use the arrows or j/k to scroll, PgUp/PgDn for pages, Home/End to
+  jump to the first or last entry, and q or Esc to close.
 - Mouse support: click to position the cursor, wheel to scroll (opt in/out
   via the settings menu; off by default on Termux, so taps summon the soft
   keyboard as usual)
@@ -77,6 +80,9 @@ cursor, scroll, undo history, and clipboard. F3/F4 switch buffers,
 
 ## Keys
 
+The shortcut row follows the current mode and shows complete key labels
+that fit the terminal width. Use Ctrl-G for the full list.
+
 Insert mode:
     ^S   Save          ^X   Exit          ^K   Cut line
     ^U   Paste         ^F   Find          F2   Config
@@ -92,25 +98,61 @@ Normal mode:
     u    Undo          ^R   Redo
     ^S   Save          ^X   Exit          ^F   Find
     n    Next match    N    Previous match
-    :w   Save          :q   Quit          :wq  Save + quit
+    :w   Save          :q   Close if saved    :wq / :x  Save + close
+    :q!  Discard edits and close the current buffer
     :e <file>  Open file (:e! discards changes)
     :syntax on|off   Toggle highlighting
     :syntax <name>   Force syntax (:syntax auto detects again)
-    :entab / :detab  Leading spaces <-> tabs (whole file)
+    :entab     Convert indentation to tabs (whole file)
+    :detab     Expand all tabs to spaces (whole file)
     :trim      Remove trailing whitespace (whole file)
     :config  Open settings menu
     :help    Key-binding cheat sheet
 
+Ctrl-S, `:w`, `:wq` and `:x` prompt for a filename in an unnamed buffer.
+Cancelling or entering an empty name leaves the edits open. A failed write
+shows an error and keeps the buffer open, including with `:wq` and `:x`.
+New files start with owner-only access. Saving an existing regular file
+preserves its read, write and execute permission bits.
+
+For unsaved edits, Ctrl-X displays a warning. Press Ctrl-X again to
+discard, Ctrl-S to save and keep editing, or Esc to cancel.
+
 ## Configuration
 
-fate stores settings in `~/.config/fate/fate.conf` (written automatically
-when you save settings from the F2 menu). Options:
+F2 and `:config` keep the most recent action's feedback visible when you
+return to the editor. Select Reload nanorc to refresh syntax definitions
+and see how many loaded.
+
+Select **Tools / Entab**, **Tools / Detab** or **Tools / Trim** and press
+Enter. Press **y** to apply the change to every line of the active buffer.
+Any other key cancels. Return to Normal mode with Esc and press **u** to
+undo. These actions leave the file on disk untouched until you save.
+
+### Long lines
+
+Turn on **F2 > Soft wrap** to display long lines across several screen
+rows. The line number appears once. Up/Down, j/k, PgUp/PgDn and the mouse
+wheel move by screen rows. Clicking a continuation row positions the
+cursor on the original line. The status bar still shows the file's line
+and byte column. Resizing, wrapping and unwrapping leave edits and undo
+history untouched.
+
+**Hard wrap** works independently. Leave it off for display-only wrapping.
+When enabled, hard wrap inserts line breaks while you type at the configured
+text width.
+
+### Saved settings
+
+FATE uses `~/.config/fate/fate.conf` under the account home directory.
+Settings are written by **Save settings** in F2 and on normal exit.
 
     tab_width     integer, 1-16, default 4
     line_numbers  0 or 1, default 1
     auto_indent   0 or 1, default 1
     syntax_on     0 or 1, default 1
     expand_tab    0 or 1, default 1 (Tab key inserts spaces vs a tab char)
+    soft_wrap     0 or 1, default 0 (wrap display at the terminal width)
     hard_wrap     0 or 1, default 0 (break lines at text_width while typing)
     text_width    integer, 8-512, default 80
     syntax        syntax name to force, empty = auto-detect from file name
@@ -133,9 +175,6 @@ source code is also GPL-3.0, so the entire repository is a single license.
 
 - Cursor movement is byte-based - wide CJK characters count as multiple
   columns and cursor position may drift
-- No soft wrap yet - long lines scroll horizontally instead; hard wrap
-  (`hard_wrap` + `text_width`) breaks lines while typing. Soft wrap is
-  planned (see docs/ROADMAP.md)
 - Hard wrap counts columns in bytes and does not break lines that have no
   space inside the limit
 - Search has no replace; `^F` and `:/pattern` find matches with n/N repeat

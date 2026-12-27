@@ -26,10 +26,18 @@ nano/syntax/:
 	@echo "Copy the .nanorc files from GNU nano into nano/syntax/ before building." >&2
 	@exit 1
 
-test: .nanorc-test .config-test
+test: .nanorc-test .config-test .buffer-test .render-test
 	./.nanorc-test
 	./.config-test
-	rm -f .nanorc-test .config-test
+	./.buffer-test
+	./.render-test
+	rm -f .nanorc-test .config-test .buffer-test .render-test
+
+.render-test: tests/render_test.cpp src/render.cpp src/palette.cpp src/buffer.cpp $(HDRS)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -Isrc tests/render_test.cpp src/render.cpp src/palette.cpp src/buffer.cpp -o $@ $(LDFLAGS) $(LDLIBS)
+
+.buffer-test: tests/buffer_test.cpp src/buffer.cpp src/buffer.h
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -Isrc tests/buffer_test.cpp src/buffer.cpp -o $@ $(LDFLAGS)
 
 .nanorc-test: tests/nanorc_test.cpp src/nanorc.cpp src/nanorc.h src/palette.cpp src/palette.h
 	$(CXX) $(CPPFLAGS) $(FATE_CPPFLAGS) $(CXXFLAGS) -Isrc tests/nanorc_test.cpp src/nanorc.cpp src/palette.cpp -o $@ $(LDFLAGS) $(LDLIBS)
@@ -38,7 +46,7 @@ test: .nanorc-test .config-test
 	$(CXX) $(CPPFLAGS) -UFATE_SYNTAX_DIR $(CXXFLAGS) -Isrc tests/config_test.cpp src/config.cpp -o $@ $(LDFLAGS) $(LDLIBS)
 
 clean:
-	rm -f fate .nanorc-test .config-test
+	rm -f fate .nanorc-test .config-test .buffer-test .render-test
 
 install:
 	$(MAKE) clean

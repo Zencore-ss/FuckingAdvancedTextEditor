@@ -4,3 +4,4 @@ fate
 .DS_Store
 compile_commands.json
 .cache/
+docs/archive/navi

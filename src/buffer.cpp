@@ -1,7 +1,11 @@
 #include "buffer.h"
+#include <algorithm>
 #include <fstream>
 #include <cstdio>
+#include <cerrno>
+#include <fcntl.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 static const size_t kUndoLimit = 1000;
 
@@ -35,6 +39,50 @@ bool Buffer::redo() {
     return true;
 }
 
+bool Buffer::apply_tool(TextTool tool, int tab_width) {
+    if (tab_width < 1) return false;
+    bool changed = false;
+    for (int row = 0; row < num_lines(); ++row) {
+        auto& text = lines[row];
+        std::string replacement;
+        int new_cx = cx;
+        if (tool == TextTool::Trim) {
+            const auto end = text.find_last_not_of(" \t");
+            replacement = end == std::string::npos ? "" : text.substr(0, end + 1);
+        } else if (tool == TextTool::Detab) {
+            if (text.find('\t') == std::string::npos) continue;
+            for (size_t i = 0; i < text.size(); ++i) {
+                if (text[i] == '\t')
+                    replacement.append(tab_width - replacement.size() % tab_width, ' ');
+                else
+                    replacement += text[i];
+                if (row == cy && static_cast<int>(i) + 1 == cx)
+                    new_cx = static_cast<int>(replacement.size());
+            }
+        } else {
+            int prefix = 0, col = 0;
+            for (char c : text) {
+                if (c != ' ' && c != '\t') break;
+                col += c == ' ' ? 1 : tab_width - col % tab_width;
+                ++prefix;
+            }
+            replacement.append(col / tab_width, '\t');
+            replacement.append(col % tab_width, ' ');
+            const int indent = static_cast<int>(replacement.size());
+            new_cx = cx >= prefix ? cx - prefix + indent : std::min(cx, indent);
+            replacement += text.substr(prefix);
+        }
+        if (replacement == text) continue;
+        // Take exactly one snapshot, immediately before the first actual edit.
+        if (!changed) push_undo();
+        changed = true;
+        text = std::move(replacement);
+        if (row == cy) cx = std::min(new_cx, static_cast<int>(text.size()));
+    }
+    if (changed) modified = true;
+    return changed;
+}
+
 bool Buffer::load(const std::string& path) {
     struct stat st;
     if (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) return false;
@@ -48,7 +96,7 @@ bool Buffer::load(const std::string& path) {
     }
     if (lines.empty()) lines.push_back("");
     filename = path;
-    cy = cx = top = left = 0;
+    cy = cx = top = wrap_offset = left = 0;
     modified = false;
     undo_stack.clear();
     redo_stack.clear();
@@ -58,17 +106,39 @@ bool Buffer::load(const std::string& path) {
 bool Buffer::save(const std::string& path) {
     std::string target = path.empty() ? filename : path;
     if (target.empty()) return false;
+    struct stat existing {};
+    const bool found = lstat(target.c_str(), &existing) == 0;
+    if (!found && errno != ENOENT) return false;
     std::string tmp = target + ".fate.tmp";
-    {
-        std::ofstream f(tmp);
-        if (!f) return false;
-        for (size_t i = 0; i < lines.size(); ++i) {
-            f << lines[i];
-            if (i + 1 < lines.size()) f << '\n';
-        }
-    }
-    if (std::rename(tmp.c_str(), target.c_str()) != 0) {
+    // Never truncate an existing file (or follow a link) at the staging path.
+    const int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR);
+    if (fd < 0) return false;
+    std::FILE* f = fdopen(fd, "w");
+    if (!f) {
+        const int error = errno;
+        close(fd);
         std::remove(tmp.c_str());
+        errno = error;
+        return false;
+    }
+    bool ok = true;
+    for (size_t i = 0; i < lines.size() && ok; ++i) {
+        const auto& line_text = lines[i];
+        ok = std::fwrite(line_text.data(), 1, line_text.size(), f) == line_text.size();
+        if (ok && i + 1 < lines.size()) ok = std::fputc('\n', f) != EOF;
+    }
+    // Stage privately. Restore ordinary access bits only after a full write.
+    if (ok && (std::ferror(f) || std::fflush(f) != 0)) ok = false;
+    if (ok && found && S_ISREG(existing.st_mode)) {
+        const mode_t access_bits = existing.st_mode & (S_IRWXU | S_IRWXG | S_IRWXO);
+        if (fchmod(fd, access_bits) != 0) ok = false;
+    }
+    // Closing the stream can still report a delayed error.
+    if (std::fclose(f) != 0) ok = false;
+    if (!ok || std::rename(tmp.c_str(), target.c_str()) != 0) {
+        const int error = errno;
+        std::remove(tmp.c_str());
+        errno = error;
         return false;
     }
     filename = target;

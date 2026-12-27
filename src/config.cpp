@@ -5,6 +5,34 @@
 #include <cstring>
 #include <sys/stat.h>
 #include <algorithm>
+#include <pwd.h>
+#include <unistd.h>
+#include <vector>
+#include <cerrno>
+
+std::string config_home_directory() {
+    long suggested = sysconf(_SC_GETPW_R_SIZE_MAX);
+    size_t size = suggested > 0 ? static_cast<size_t>(suggested) : 16384;
+    constexpr size_t max_size = 1024 * 1024;
+
+    while (size <= max_size) {
+        std::vector<char> buffer(size);
+        struct passwd entry {};
+        struct passwd* result = nullptr;
+        const int status = getpwuid_r(getuid(), &entry, buffer.data(),
+                                      buffer.size(), &result);
+        if (status == ERANGE) {
+            size *= 2;
+            continue;
+        }
+        if (status != 0 || !result || !entry.pw_dir ||
+            entry.pw_dir[0] != '/') {
+            return {};
+        }
+        return entry.pw_dir;
+    }
+    return {};
+}
 
 std::string default_nanorc_path() {
 #ifdef FATE_SYNTAX_DIR
@@ -17,14 +45,12 @@ std::string default_nanorc_path() {
 #endif
 }
 
-Config load_config() {
+Config load_config_from_home(const std::string& home, bool default_mouse) {
     Config c;
-    const char* prefix = getenv("PREFIX");
-    if (prefix && std::strstr(prefix, "com.termux")) c.mouse = false;
-    const char* home = getenv("HOME");
-    if (!home) return c;
+    c.mouse = default_mouse;
+    if (home.empty() || home[0] != '/') return c;
 
-    std::ifstream f(std::string(home) + "/.config/fate/fate.conf");
+    std::ifstream f(home + "/.config/fate/fate.conf");
     if (!f) return c;
 
     std::string line;
@@ -37,6 +63,7 @@ Config load_config() {
         else if (k == "auto_indent")  { int v; if (iss >> v) c.auto_indent = v != 0; }
         else if (k == "syntax_on")    { int v; if (iss >> v) c.syntax_on = v != 0; }
         else if (k == "expand_tab")   { int v; if (iss >> v) c.expand_tab = v != 0; }
+        else if (k == "soft_wrap")    { int v; if (iss >> v) c.soft_wrap = v != 0; }
         else if (k == "hard_wrap")    { int v; if (iss >> v) c.hard_wrap = v != 0; }
         else if (k == "text_width")   { int v; if (iss >> v) c.text_width = v; }
         else if (k == "syntax")       iss >> c.syntax_name;
@@ -47,11 +74,22 @@ Config load_config() {
     return c;
 }
 
-bool save_config(const Config& c) {
-    const char* home = getenv("HOME");
-    if (!home) return false;
+Config load_config() {
+    const char* prefix = getenv("PREFIX");
+    const bool termux = prefix && std::strstr(prefix, "com.termux");
+    const std::string home = config_home_directory();
+    if (home.empty()) {
+        Config defaults;
+        defaults.mouse = !termux;
+        return defaults;
+    }
+    return load_config_from_home(home, !termux);
+}
 
-    const std::string config_dir = std::string(home) + "/.config";
+bool save_config_to_home(const Config& c, const std::string& home) {
+    if (home.empty() || home[0] != '/') return false;
+
+    const std::string config_dir = home + "/.config";
     const std::string dir = config_dir + "/fate";
     mkdir(config_dir.c_str(), 0755);
     mkdir(dir.c_str(), 0755);
@@ -64,10 +102,15 @@ bool save_config(const Config& c) {
     f << "auto_indent "  << c.auto_indent  << "\n";
     f << "syntax_on "    << c.syntax_on    << "\n";
     f << "expand_tab "   << c.expand_tab   << "\n";
+    f << "soft_wrap "     << c.soft_wrap     << "\n";
     f << "hard_wrap "    << c.hard_wrap    << "\n";
     f << "text_width "   << c.text_width   << "\n";
     f << "syntax "       << c.syntax_name  << "\n";
     f << "mouse "        << c.mouse        << "\n";
     f.flush();
     return static_cast<bool>(f);
+}
+
+bool save_config(const Config& c) {
+    return save_config_to_home(c, config_home_directory());
 }
