@@ -155,8 +155,8 @@ history untouched.
 **Hard wrap** works independently. Leave it off for display-only wrapping.
 After printable ASCII input (including `/`) or Tab, hard wrap checks the
 entire current line. If it exceeds the byte limit, FATE replaces the last
-eligible space or tab at or before the limit with a line break. It moves
-the cursor to the new line even if you typed before the split. Each input
+eligible space or tab at or before the limit with a line break. The cursor stays at the edited location, moving to the new line only
+if it was beyond the split. Each input
 can split the line once. Pasting a line with Ctrl-U or `p` skips this check.
 
 ### Saved settings

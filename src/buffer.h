@@ -39,6 +39,7 @@ struct Buffer {
 
     void insert_char(int ch);
     void insert_newline();
+    void hard_wrap(int width);
     void normalize_line_endings();
     void backspace();
     void delete_char();

@@ -158,22 +158,7 @@ static void inherit_indent(Buffer& buf, const Config& cfg, int src_line) {
 
 static void hard_wrap_line(Buffer& buf, const Config& cfg) {
     if (!cfg.hard_wrap || cfg.text_width < 8) return;
-    std::string& l = buf.lines[buf.cy];
-    if ((int)l.size() <= cfg.text_width) return;
-    int brk = -1;
-    for (int i = cfg.text_width; i > 0; --i) {
-        if (l[i] == ' ' || l[i] == '\t') { brk = i; break; }
-    }
-    if (brk <= 0) return;
-    int cursor_old = buf.cx;
-    std::string tail = l.substr(brk + 1);
-    l.resize(brk);
-    buf.normalize_line_endings();
-    buf.line_endings.insert(buf.line_endings.begin() + buf.cy, buf.preferred_line_ending);
-    buf.lines.insert(buf.lines.begin() + buf.cy + 1, tail);
-    buf.cy += 1;
-    buf.cx = cursor_old > brk ? cursor_old - brk - 1 : 0;
-    buf.modified = true;
+    buf.hard_wrap(cfg.text_width);
 }
 
 static std::string run_tool(Buffer& buf, const Config& cfg, TextTool tool) {

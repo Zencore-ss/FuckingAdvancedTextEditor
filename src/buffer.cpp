@@ -206,6 +206,28 @@ void Buffer::insert_newline() {
     modified = true;
 }
 
+void Buffer::hard_wrap(int width) {
+    if (width < 8) return;
+    std::string& l = lines[cy];
+    if ((int)l.size() <= width) return;
+    int brk = -1;
+    for (int i = width; i > 0; --i) {
+        if (l[i] == ' ' || l[i] == '\t') { brk = i; break; }
+    }
+    if (brk <= 0) return;
+    int cursor_old = cx;
+    std::string tail = l.substr(brk + 1);
+    l.resize(brk);
+    normalize_line_endings();
+    line_endings.insert(line_endings.begin() + cy, preferred_line_ending);
+    lines.insert(lines.begin() + cy + 1, tail);
+    if (cursor_old > brk) {
+        ++cy;
+        cx = cursor_old - brk - 1;
+    }
+    modified = true;
+}
+
 void Buffer::backspace() {
     if (cx > 0) {
         const auto previous = text_previous(line(), cx);

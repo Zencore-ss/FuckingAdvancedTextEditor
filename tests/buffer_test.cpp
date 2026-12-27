@@ -133,8 +133,24 @@ static bool test_utf8_cursor() {
     return buf.cx == 0 && buf.line() == u8"é";
 }
 
+static bool test_hard_wrap_cursor() {
+    for (int pos : {3, 8, 12}) {
+        Buffer buf;
+        buf.lines = {"01234567 abcdef"};
+        buf.cx = pos;
+        buf.push_undo();
+        buf.hard_wrap(8);
+        if (buf.lines != std::vector<std::string>{"01234567", "abcdef"} ||
+            buf.cy != (pos > 8 ? 1 : 0) ||
+            buf.cx != (pos > 8 ? pos - 9 : pos) ||
+            !buf.undo() || buf.line() != "01234567 abcdef" || buf.cx != pos)
+            return false;
+    }
+    return true;
+}
+
 int main() {
-    if (!test_tools() || !test_utf8_cursor()) {
+    if (!test_tools() || !test_utf8_cursor() || !test_hard_wrap_cursor()) {
         std::cerr << "FAIL: buffer tools, cursor or undo\n";
         return 1;
     }
