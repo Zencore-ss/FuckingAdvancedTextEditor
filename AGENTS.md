@@ -1,8 +1,12 @@
 # AGENTS.md — FATE
 
-This file defines the operating rules for any AI agent, coding assistant, automation, or human contributor working in this repository.
+## Scope of this file
 
-The short version: **do the requested work, preserve the project, respect the SemVer Forge versioning boundary, keep the docs honest, and do not rewrite the universe because someone asked for one function, and read the Agent Notebook.**
+AGENTS.md contains contribution rules for AI assistants only. Read
+AGENT-NOTEBOOK.md before working and preserve the versioning boundary.
+Keep product behavior, shortcuts, configuration, usage and known limitations
+in README.md and fate.1. Record accepted future features in docs/ROADMAP.md.
+Keep observations and investigation history in the append-only notebook.
 
 ## Repository Ownership and Protected Files
 
@@ -20,16 +24,11 @@ Make the smallest responsible change that fully satisfies the task. Avoid unnece
 
 Do not treat a narrow request as permission to redesign unrelated systems.
 
-## 2. Project Identity
+## 2. Preserve Project Identity
 
-**FATE (Fucking Advanced Text Editor)** is a terminal text editor: a deliberate hybrid of nano and vi, written in C++17 on top of ncurses/ncursesw, with bundled syntax highlighting and a cohesive Catppuccin Mocha-inspired color palette.
-
-- **nano's half:** modeless insert-by-default, visible shortcut footer, Ctrl-S save, Ctrl-X exit, Ctrl-K / Ctrl-U line cut/paste, nanorc-compatible syntax highlighting.
-- **vi's half:** Esc drops into Normal mode with hjkl motions, w/b word movement, gg/G file jumps, dd/yy/p line operations, x delete, :wq.
-- **Targets:** Termux, konsole, xterm, and desktop Linux. Works out of the box after `make` — no external config files, no nano install required.
-- **Provenance:** the `nano/syntax/` directory contains `.nanorc` files copied verbatim from GNU nano (GPL-3.0). The whole repository is GPL-3.0 as a consequence.
-
-Project-specific goals and architecture are documented in the repository itself; `docs/ROADMAP.md` records accepted future work. Historical source prompts, if retained under `docs/archive/`, are archival context rather than current implementation specifications.
+Use FATE in current project references. Preserve historical names where
+they accurately describe past events. Follow the layout and provenance
+rules in sections 5 and 25.
 
 ## 3. Scope Control
 
@@ -83,7 +82,7 @@ If a change affects behavior, usage, configuration, architecture, build steps, d
 
 - `docs/ROADMAP.md` — accepted future work.
 - `docs/archive/` — historical source artifacts; preserve their contents unless explicitly asked to revise them.
-- `README.md` — when it exists, it must match actual keybindings, build steps, and features.
+- `README.md` and `fate.1` — verify user-facing information against the implementation.
 - The in-editor footer/help line in `src/render.cpp` — must list only shortcuts that actually work.
 
 Do not claim documentation is current without checking it against the implementation.
@@ -92,7 +91,7 @@ Do not claim documentation is current without checking it against the implementa
 
 Every exposed command, keybinding, config option, or user-facing control must have honest operational behavior. It must be implemented, explicitly disabled, intentionally hidden, or clearly documented as unsupported. Active dead placeholders are prohibited. Validate inputs and report errors clearly.
 
-Known limitations must be checked against current implementation and documented in `README.md` and `fate.1`. Do not carry forward stale limitations from historical design material. Current known limitations include byte-based cursor movement, no soft wrap, and no search-and-replace.
+Known limitations must be checked against current implementation and documented in `README.md` and `fate.1`. Do not carry forward stale limitations from historical design material.
 
 ## Write Authorization
 
@@ -100,10 +99,11 @@ Commands that mutate project files, configuration, Git state, build outputs, or 
 
 ## 10. Build, Testing, and Validation
 
-The project builds with a single command and includes parser/configuration regression tests. Run the most relevant available checks before finishing:
+For code changes, run relevant checks when authorized. Use the clean build and regression suite where appropriate.
 
 ```bash
 make clean && make
+make test
 ```
 
 The build must compile cleanly with `-Wall -Wextra` (already set in the `makefile`); new warnings introduced by a change are defects to fix, not noise to ignore.
@@ -122,7 +122,7 @@ Follow the existing C++17 style in the repository: the module layout (`src/fate.
 
 ## 12. Dependency Rules
 
-The only external dependency is ncursesw. Do not add dependencies casually. Verify necessity, maintenance, availability on the stated targets (especially Termux), correct linkage in the `makefile` (`LDLIBS`, `CXXFLAGS`), and documentation impact. Do not replace a dependency or build backend solely because another option is preferred.
+Preserve ncursesw linkage. Do not add dependencies casually. Verify necessity, maintenance, availability on the stated targets (especially Termux), correct linkage in the `makefile` (`LDLIBS`, `CXXFLAGS`), and documentation impact. Do not replace a dependency or build backend solely because another option is preferred.
 
 ## 13. File and Naming Rules
 
@@ -216,7 +216,3 @@ The bundled GNU nano material lives under `nano/`, with syntax definitions in `n
 ## 27. Branch and Pull Request Workflow
 
 Keep `main` stable. Create feature or fix branches from `development`, and open pull requests targeting `development`. Do not merge pull requests or push task work directly to `main`. The repository owner performs the release merge from stabilized `development` into `main`.
-
-## 28. FATE Identity
-
-The current product identity is **FATE**, expanded as **Fucking Advanced Text Editor**. The executable and installed command are `fate`; application configuration is stored under `~/.config/fate/fate.conf`; installed application data is under `share/fate/`. Historical records may retain the former Navi name where it accurately describes past events.

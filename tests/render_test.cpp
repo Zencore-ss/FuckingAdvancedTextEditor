@@ -21,14 +21,19 @@ static bool test_footer() {
             render_draw(buf, cfg, nullptr, mode, "", "");
             const auto footer = row_text(LINES - 1);
             if (footer.find("^G Help") == std::string::npos ||
-                footer.find("F2 Settings") == std::string::npos) return false;
+                footer.find("Alt+C Config") == std::string::npos) return false;
+            const bool tools_visible = footer.find("Alt+T Tools") != std::string::npos;
+            if (tools_visible != (width >= 71)) return false;
             if (mode == MODE_NORMAL) {
                 if (footer.find("i Insert") == std::string::npos ||
                     footer.find("^K") != std::string::npos ||
                     footer.find("Esc Normal") != std::string::npos) return false;
             } else if (footer.find("Esc Normal") == std::string::npos) return false;
-            if (width >= 71 && footer.find(mode == MODE_INSERT ? "^U Paste" : "u Undo")
-                               == std::string::npos) return false;
+            const bool final_shortcut = footer.find(mode == MODE_INSERT ? "^U Paste" : "u Undo")
+                                        != std::string::npos;
+            if (final_shortcut != (width >= 100)) return false;
+            if (mode == MODE_INSERT &&
+                (footer.find("^K Cut") != std::string::npos) != final_shortcut) return false;
             const int pair = PAIR_NUMBER(mvinch(LINES - 3, 2));
             short fg = 0, bg = 0;
             if (pair_content(pair, &fg, &bg) == ERR) return false;

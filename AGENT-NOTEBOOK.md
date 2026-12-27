@@ -213,3 +213,77 @@ Do not alter third-party nano syntax content, manually modify `CHANGELOG.md` or 
 
 - **Model:** GPT-6
 - **Sign-off scope:** Records the maintainer's approved direction and scope. It does not claim that the migration or validation is complete.
+
+---
+
+## 2026-12-26 — FATE 0.7.0 behavior and Termux observations
+
+- **Machine timestamp:** 2026-12-26T06:54:44-06:00
+- **Human timestamp:** December 26, 2026, 6:54 AM CST (UTC−06:00)
+- **Subject:** Editor behavior, small terminals, file handling and syntax discovery
+- **Record type:** Observation and maintainer feedback
+- **Context:** Read-only audit of development at 84618075017dff64608345a724392cce6f28e38d.
+  Termux 0.119.0-beta.3 on Android 16, aarch64, UID 10505, TERM=xterm-256color,
+  Clang 21.1.8 and ncursesw 6.5.20250830.
+
+### Maintainer verification
+
+The earlier unresponsiveness is resolved. Both Help and Settings still clip
+text when resized too small. The exact dimensions and which text clips first
+remain unmeasured.
+
+### Local evidence
+
+- The existing repository binary and $PREFIX/bin/fate matched byte for byte.
+  Both contain the installed $PREFIX/share/fate/syntax path. Their exact
+  source revision remains unverified.
+- The Termux app user could read all 39 installed top-level nanorc files.
+  They matched the bundled top-level definitions, including sh. The current
+  build selects the syntax directory at compile time. The historical saved
+  nanorc path override no longer applies.
+- Saved settings had soft wrap off, hard wrap on, text width 60, tab width 4,
+  line numbers and syntax on, and mouse off. Both wrap options default to off
+  and the default text width is 80.
+
+### Behavior confirmed in source
+
+- FATE starts in Insert mode. Esc enters Normal mode. Buffers have separate
+  cursor positions, clipboards and snapshot histories. Search wraps around.
+- Ctrl-G or :help opens scrollable help. F2 or :config opens settings.
+  Both recalculate their layouts on resize. Help wraps entries and settings
+  wraps descriptions and feedback. Below 18 columns by 8 rows for Help or
+  32 columns by 9 rows for Settings, the editor displays a size warning.
+  Settings also requires room for the current description and one item.
+  Warning text itself is limited to the terminal width.
+- Settings uses Up/Down to select, Left/Right for widths and syntax, and
+  Enter for toggles and actions. Entab, Detab and Trim request confirmation
+  in the menu. Their colon commands apply immediately. Normal exit attempts
+  to save settings even without selecting Save settings.
+- Soft wrap uses screen rows without editing the buffer. Hard wrap checks
+  the current line after printable ASCII or Tab input. It replaces one
+  space or tab at or before the byte limit with a line break and moves to
+  the new line, even when editing before the split. Long unbroken words
+  can exceed the limit. Both options can operate together.
+- In Insert mode, / is ordinary input and can trigger that same check.
+  This could explain the December 17 observation. The original key event
+  remains unknown. Search uses Ctrl-F or :/pattern.
+- Loading strips CR from CRLF and saving writes LF only between stored
+  lines. A save can lose the final newline. Undo marks the buffer modified
+  even when it restores saved content. Startup loads files in full and
+  undo copies the buffer. Input and prompts accept printable ASCII, and
+  byte-based deletion can split UTF-8 characters.
+- The nanorc parser handles a subset of directives and skips invalid
+  regular expressions. A loaded definition count cannot establish rule
+  coverage. The maintainer requested roadmap entries for search-and-replace,
+  configurable keys, external tools and plugins, lazy loading, full Unicode
+  editing and full nanorc support.
+
+### Uncertainties and divergence guardrails
+
+The audit did not launch FATE, rebuild, or run tests. Interactive highlighting,
+:syntax sh and exact clipping thresholds still need device verification.
+Keep maintainer observations distinct from source findings. Preserve the
+difference between display wrapping and edits. This entry authorizes no
+implementation changes.
+
+**Signed — codex-6.3-Astra · Termux on Android 16 · Codex CLI · aarch64**
