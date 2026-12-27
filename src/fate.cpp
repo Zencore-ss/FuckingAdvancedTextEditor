@@ -186,6 +186,7 @@ static void tools_menu(Buffer& buf, const Config& cfg, std::string& message) {
 }
 
 static void config_menu(Config& cfg, std::string& message) {
+    PageCursor cursor;
     enum { SoftWrap = 6, TextWidth, SyntaxChoice, Mouse, ReloadSyntax,
            SaveSettings, CloseMenu };
     Menu menu{{

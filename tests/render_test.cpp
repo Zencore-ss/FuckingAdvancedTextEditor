@@ -1,6 +1,7 @@
 #include "palette.h"
 #include "render.h"
 #include "paste.h"
+#include "pages.h"
 
 #include <cstdio>
 #include <clocale>
@@ -172,6 +173,34 @@ static bool test_paste_protocol() {
     return pasted && *pasted == data;
 }
 
+static bool test_settings_layout() {
+    if (resizeterm(10, 32) == ERR) return false;
+    Menu menu{{
+        {"Short", "Short description."},
+        {"Long", "This description occupies two lines at this exact terminal width."},
+        {"Third", "Third description."},
+    }};
+    const auto draw = [&] {
+        if (ungetch(27) == ERR) return false;
+        return menu.read_key("Settings", "Esc back") == 27;
+    };
+    if (!draw()) return false;
+    const auto header = row_text(0);
+    const auto footer = row_text(LINES - 1);
+    const auto third = row_text(3);
+    if (ungetch(27) == ERR || ungetch(KEY_DOWN) == ERR ||
+        menu.read_key("Settings", "Esc back") != 27 ||
+        menu.selected != 1 || row_text(0) != header ||
+        row_text(LINES - 1) != footer || row_text(3) != third ||
+        row_text(5).find("This description") != 0 ||
+        row_text(6).find_first_not_of(' ') == std::string::npos) return false;
+    if (ungetch(27) == ERR || ungetch(KEY_UP) == ERR ||
+        menu.read_key("Settings", "Esc back") != 27 ||
+        menu.selected != 0 || row_text(6).find_first_not_of(' ') != std::string::npos)
+        return false;
+    return row_text(0) == header && row_text(LINES - 1) == footer;
+}
+
 int main() {
     std::setlocale(LC_ALL, "");
     std::FILE* input = std::tmpfile();
@@ -180,7 +209,7 @@ int main() {
     SCREEN* screen = newterm("xterm-256color", output, input);
     if (!screen) return 1;
     palette_init();
-    const bool ok = test_footer() && test_soft_wrap() && test_unwrapped_cursor() && test_paste_protocol();
+    const bool ok = test_footer() && test_soft_wrap() && test_unwrapped_cursor() && test_paste_protocol() && test_settings_layout();
     endwin();
     delscreen(screen);
     std::fclose(input);

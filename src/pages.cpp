@@ -52,18 +52,17 @@ static bool draw_page(const char* title, const char* hints) {
 }
 
 static int page_key() {
-    const int previous = curs_set(0);
     refresh();
     int ch = getch();
     if (ch == PASTE_BEGIN) {
         read_terminal_paste();
         ch = KEY_RESIZE; // Discard paste without interpreting menu shortcuts.
     }
-    if (previous != ERR) curs_set(previous);
     return ch;
 }
 
 void show_help() {
+    PageCursor cursor;
     static const std::vector<std::string> text = {
         "INSERT mode (default):",
         "  ^S              Save",
@@ -232,6 +231,7 @@ int Menu::read_key(const char* title, const char* hints, bool confirming) {
 }
 
 std::optional<TextTool> choose_tool(std::string& message) {
+    PageCursor cursor;
     Menu menu{{
         {"Entab", "Convert indentation to tabs in the entire current buffer."},
         {"Detab", "Expand every tab to spaces in the entire current buffer."},

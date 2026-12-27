@@ -210,8 +210,7 @@ source code is also GPL-3.0, so the entire repository is a single license.
   full grapheme editing is not yet supported.
 - Help and Settings respond to resizing, but text can still clip in very
   small terminals. Enlarge the terminal or hide the on-screen keyboard.
-  Help needs at least 18 columns by 8 rows. Settings needs at least 32
-  columns by 9 rows and enough space for the selected description.
+  Settings and Help require at least 32 columns by 8 rows.
 - Hard wrap counts bytes and leaves lines without a suitable break point long.
 - Search has no replace. Use Ctrl-F or `:/pattern` and repeat with n/N.
 - Files load in full. Undo stores full snapshots and can leave a buffer
