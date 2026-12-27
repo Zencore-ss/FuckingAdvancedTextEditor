@@ -126,40 +126,45 @@ static bool test_soft_wrap() {
            buf.wrap_offset == 0 && !buf.modified && buf.undo_stack.empty();
 }
 
+static bool render_failure(int line) {
+    std::cerr << "  assertion at render_test.cpp:" << line << '\n';
+    return false;
+}
+
 static bool test_unwrapped_cursor() {
     Config cfg;
     cfg.line_numbers = cfg.auto_indent = cfg.syntax_on = cfg.expand_tab =
         cfg.hard_wrap = cfg.soft_wrap = cfg.mouse = false;
     Buffer buf;
     buf.lines = {"Allowed.doctypes = none", "\tAllowed.doctypes = none", "next"};
-    if (resizeterm(8, 40) == ERR) return false;
+    if (resizeterm(8, 40) == ERR) return render_failure(__LINE__);
     const auto draw = [&] { return render_draw(buf, cfg, nullptr, MODE_INSERT, "", ""); };
     buf.move_line_end();
     auto view = draw();
-    if (view.cursor_x != 23 || view.cursor_y != 0) return false;
+    if (view.cursor_x != 23 || view.cursor_y != 0) return render_failure(__LINE__);
     buf.backspace();
     view = draw();
     if (buf.line() != "Allowed.doctypes = non" || view.cursor_x != 22 ||
-        row_text(0).substr(0, 22) != buf.line()) return false;
+        row_text(0).substr(0, 22) != buf.line()) return render_failure(__LINE__);
     view.place_cursor(buf, cfg, 1, 21);
-    if (buf.cy != 1 || buf.cx != 18) return false;
+    if (buf.cy != 1 || buf.cx != 18) return render_failure(__LINE__);
     buf.move_line_end();
     view = draw();
     if (view.cursor_x != 27 || row_text(1).substr(0, 27) !=
-        "    Allowed.doctypes = none") return false;
-    if (resizeterm(8, 12) == ERR) return false;
+        "    Allowed.doctypes = none") return render_failure(__LINE__);
+    if (resizeterm(8, 12) == ERR) return render_failure(__LINE__);
     view = draw();
-    if (view.cursor_x != 11 || buf.left != 16) return false;
+    if (view.cursor_x != 11 || buf.left != 16) return render_failure(__LINE__);
     buf.backspace();
     view = draw();
-    if (view.cursor_x != 10 || row_text(1).substr(0, 10) != "ypes = non") return false;
-    if (resizeterm(8, 40) == ERR) return false;
+    if (view.cursor_x != 10 || row_text(1).substr(0, 10) != "ypes = non") return render_failure(__LINE__);
+    if (resizeterm(8, 40) == ERR) return render_failure(__LINE__);
     buf.move_file_start();
     buf.lines[0] = u8"aé界b";
     buf.move_line_end();
     view = draw();
     if (std::setlocale(LC_CTYPE, nullptr) && MB_CUR_MAX > 1 &&
-        view.cursor_x != 5) return false;
+        view.cursor_x != 5) return render_failure(__LINE__);
     return true;
 }
 
@@ -168,23 +173,23 @@ static bool test_paste_protocol() {
     const std::string data = u8"  one\r\n\t two\n    é界\033[A\030";
     const std::string framed = data + "\033[201~";
     for (auto it = framed.rbegin(); it != framed.rend(); ++it)
-        if (ungetch(static_cast<unsigned char>(*it)) == ERR) return false;
+        if (ungetch(static_cast<unsigned char>(*it)) == ERR) return render_failure(__LINE__);
     const auto pasted = read_terminal_paste();
     return pasted && *pasted == data;
 }
 
 static bool test_settings_layout() {
-    if (resizeterm(10, 32) == ERR) return false;
+    if (resizeterm(10, 32) == ERR) return render_failure(__LINE__);
     Menu menu{{
         {"Short", "Short description."},
         {"Long", "This description occupies two lines at this exact terminal width."},
         {"Third", "Third description."},
     }};
     const auto draw = [&] {
-        if (ungetch(27) == ERR) return false;
+        if (ungetch(27) == ERR) return render_failure(__LINE__);
         return menu.read_key("Settings", "Esc back") == 27;
     };
-    if (!draw()) return false;
+    if (!draw()) return render_failure(__LINE__);
     const auto header = row_text(0);
     const auto footer = row_text(LINES - 1);
     const auto third = row_text(3);
@@ -193,11 +198,11 @@ static bool test_settings_layout() {
         menu.selected != 1 || row_text(0) != header ||
         row_text(LINES - 1) != footer || row_text(3) != third ||
         row_text(5).find("This description") != 0 ||
-        row_text(6).find_first_not_of(' ') == std::string::npos) return false;
+        row_text(6).find_first_not_of(' ') == std::string::npos) return render_failure(__LINE__);
     if (ungetch(27) == ERR || ungetch(KEY_UP) == ERR ||
         menu.read_key("Settings", "Esc back") != 27 ||
         menu.selected != 0 || row_text(6).find_first_not_of(' ') != std::string::npos)
-        return false;
+        return render_failure(__LINE__);
     return row_text(0) == header && row_text(LINES - 1) == footer;
 }
 
@@ -209,7 +214,18 @@ int main() {
     SCREEN* screen = newterm("xterm-256color", output, input);
     if (!screen) return 1;
     palette_init();
-    const bool ok = test_footer() && test_soft_wrap() && test_unwrapped_cursor() && test_paste_protocol() && test_settings_layout();
+    bool ok = true;
+    const auto run = [&](const char* name, bool (*test)()) {
+        if (!test()) {
+            std::cerr << "FAIL: " << name << '\n';
+            ok = false;
+        }
+    };
+    run("footer", test_footer);
+    run("soft wrap", test_soft_wrap);
+    run("unwrapped cursor", test_unwrapped_cursor);
+    run("bracketed paste protocol", test_paste_protocol);
+    run("settings description layout", test_settings_layout);
     endwin();
     delscreen(screen);
     std::fclose(input);

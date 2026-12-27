@@ -147,6 +147,9 @@ EditorView layout(Buffer& buf, const Config& cfg, int height, int columns) {
         buf.top = std::clamp(buf.top, buf.cy - height + 1, buf.cy);
         const int col = display_column(buf.line(), buf.cx, cfg.tab_width);
         buf.left = std::clamp(buf.left, std::max(0, col - view.width + 1), col);
+        // Reveal the start again when resizing or switching to a short line.
+        if (buf.left && display_column(buf.line(), buf.line().size(), cfg.tab_width) < view.width)
+            buf.left = 0;
         view.cursor_y = buf.cy - buf.top;
         view.cursor_x = view.gutter + col - buf.left;
         for (int y = 0; y < height && buf.top + y < buf.num_lines(); ++y)
