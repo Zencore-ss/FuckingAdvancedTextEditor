@@ -314,6 +314,8 @@ int main(int argc, char** argv) {
     noecho();
     keypad(stdscr, TRUE);
     set_escdelay(25);
+    // Do not let queued input interrupt terminal updates before cursor placement.
+    typeahead(-1);
     // Decode Alt shortcuts before treating a standalone Esc as Normal mode.
     define_key("\033c", KEY_F(2)); // Alt+C
     define_key("\033t", KEY_F(5)); // Alt+T
@@ -458,6 +460,11 @@ int main(int argc, char** argv) {
 
         if (ch == 19) {                                        // ^S
             save_buffer(buf, message);
+            continue;
+        }
+
+        if (view.rows.empty()) {
+            message = "Resize terminal to edit";
             continue;
         }
 

@@ -2,6 +2,8 @@
 #include "render.h"
 
 #include <cstdio>
+#include <clocale>
+#include <cstdlib>
 #include <iostream>
 #include <string>
 
@@ -122,14 +124,52 @@ static bool test_soft_wrap() {
            buf.wrap_offset == 0 && !buf.modified && buf.undo_stack.empty();
 }
 
+static bool test_unwrapped_cursor() {
+    Config cfg;
+    cfg.line_numbers = cfg.auto_indent = cfg.syntax_on = cfg.expand_tab =
+        cfg.hard_wrap = cfg.soft_wrap = cfg.mouse = false;
+    Buffer buf;
+    buf.lines = {"Allowed.doctypes = none", "\tAllowed.doctypes = none", "next"};
+    if (resizeterm(8, 40) == ERR) return false;
+    const auto draw = [&] { return render_draw(buf, cfg, nullptr, MODE_INSERT, "", ""); };
+    buf.move_line_end();
+    auto view = draw();
+    if (view.cursor_x != 23 || view.cursor_y != 0) return false;
+    buf.backspace();
+    view = draw();
+    if (buf.line() != "Allowed.doctypes = non" || view.cursor_x != 22 ||
+        row_text(0).substr(0, 22) != buf.line()) return false;
+    view.place_cursor(buf, cfg, 1, 21);
+    if (buf.cy != 1 || buf.cx != 18) return false;
+    buf.move_line_end();
+    view = draw();
+    if (view.cursor_x != 27 || row_text(1).substr(0, 27) !=
+        "    Allowed.doctypes = none") return false;
+    if (resizeterm(8, 12) == ERR) return false;
+    view = draw();
+    if (view.cursor_x != 11 || buf.left != 16) return false;
+    buf.backspace();
+    view = draw();
+    if (view.cursor_x != 10 || row_text(1).substr(0, 10) != "ypes = non") return false;
+    if (resizeterm(8, 40) == ERR) return false;
+    buf.move_file_start();
+    buf.lines[0] = u8"aé界b";
+    buf.move_line_end();
+    view = draw();
+    if (std::setlocale(LC_CTYPE, nullptr) && MB_CUR_MAX > 1 &&
+        view.cursor_x != 5) return false;
+    return true;
+}
+
 int main() {
+    std::setlocale(LC_ALL, "");
     std::FILE* input = std::tmpfile();
     std::FILE* output = std::tmpfile();
     if (!input || !output) return 1;
     SCREEN* screen = newterm("xterm-256color", output, input);
     if (!screen) return 1;
     palette_init();
-    const bool ok = test_footer() && test_soft_wrap();
+    const bool ok = test_footer() && test_soft_wrap() && test_unwrapped_cursor();
     endwin();
     delscreen(screen);
     std::fclose(input);

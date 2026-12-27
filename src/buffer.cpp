@@ -1,4 +1,5 @@
 #include "buffer.h"
+#include "text_cells.h"
 #include <algorithm>
 #include <fstream>
 #include <cstdio>
@@ -207,8 +208,9 @@ void Buffer::insert_newline() {
 
 void Buffer::backspace() {
     if (cx > 0) {
-        line().erase(cx - 1, 1);
-        cx--;
+        const auto previous = text_previous(line(), cx);
+        line().erase(previous, cx - previous);
+        cx = static_cast<int>(previous);
         modified = true;
     } else if (cy > 0) {
         normalize_line_endings();
@@ -224,7 +226,7 @@ void Buffer::backspace() {
 void Buffer::delete_char() {
     std::string& l = line();
     if (cx < (int)l.size()) {
-        l.erase(cx, 1);
+        l.erase(cx, text_unit_size(l, cx));
         modified = true;
     } else if (cy + 1 < (int)lines.size()) {
         normalize_line_endings();
@@ -263,18 +265,18 @@ void Buffer::paste_clip() {
 
 void Buffer::move_up() {
     if (cy > 0) cy--;
-    if (cx > (int)line().size()) cx = line().size();
+    cx = static_cast<int>(text_boundary(line(), cx));
 }
 void Buffer::move_down() {
     if (cy + 1 < (int)lines.size()) cy++;
-    if (cx > (int)line().size()) cx = line().size();
+    cx = static_cast<int>(text_boundary(line(), cx));
 }
 void Buffer::move_left() {
-    if (cx > 0) cx--;
+    if (cx > 0) cx = static_cast<int>(text_previous(line(), cx));
     else if (cy > 0) { cy--; cx = line().size(); }
 }
 void Buffer::move_right() {
-    if (cx < (int)line().size()) cx++;
+    if (cx < (int)line().size()) cx += static_cast<int>(text_unit_size(line(), cx));
     else if (cy + 1 < (int)lines.size()) { cy++; cx = 0; }
 }
 void Buffer::move_word_left() {

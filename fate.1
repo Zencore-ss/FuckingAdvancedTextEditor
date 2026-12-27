@@ -135,7 +135,10 @@ Turn on Soft wrap in F2 to continue long lines on additional rows without
 editing the file. Line numbers appear only on the first row of a line.
 Up/Down, j/k, PgUp/PgDn and the mouse wheel move by screen rows.
 Clicks on continuation rows position the cursor on the source line.
-The status bar shows the source line and byte column.
+The status bar shows the source line and byte column. Cursor placement
+uses terminal cells in both wrapping modes. Valid UTF-8 code points are
+kept intact when moving or deleting; combining and clipped wide glyphs
+may appear as placeholders.
 .PP
 Hard wrap works independently. When enabled, it inserts line breaks as
 you type at the last space or tab within

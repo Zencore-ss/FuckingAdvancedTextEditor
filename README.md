@@ -196,8 +196,10 @@ source code is also GPL-3.0, so the entire repository is a single license.
 ## Known limitations
 
 - Direct text input and prompts accept printable ASCII. Cursor movement
-  and deletion operate on bytes, so deleting part of a UTF-8 character
-  can damage it. Wide and combining characters can display incorrectly.
+  and deletion preserve whole valid UTF-8 code points. The cursor and
+  horizontal scrolling use terminal cells, including tab stops. Combining
+  characters and wide glyphs clipped at a viewport boundary use placeholders;
+  full grapheme editing is not yet supported.
 - Help and Settings respond to resizing, but text can still clip in very
   small terminals. Enlarge the terminal or hide the on-screen keyboard.
   Help needs at least 18 columns by 8 rows. Settings needs at least 32

@@ -16,7 +16,7 @@ endif
 FATE_CPPFLAGS := -DFATE_SYNTAX_DIR='"$(FATE_SYNTAX_DIR)"'
 
 SRCS := src/fate.cpp src/pages.cpp src/palette.cpp src/nanorc.cpp src/buffer.cpp src/config.cpp src/render.cpp
-HDRS := src/pages.h src/palette.h src/nanorc.h src/buffer.h src/config.h src/render.h
+HDRS := src/text_cells.h src/pages.h src/palette.h src/nanorc.h src/buffer.h src/config.h src/render.h
 
 fate: $(SRCS) $(HDRS) nano/syntax/
 	$(CXX) $(CPPFLAGS) $(FATE_CPPFLAGS) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS) $(LDLIBS)
@@ -36,7 +36,7 @@ test: .nanorc-test .config-test .buffer-test .render-test
 .render-test: tests/render_test.cpp src/pages.cpp src/render.cpp src/palette.cpp src/buffer.cpp $(HDRS)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -Isrc tests/render_test.cpp src/pages.cpp src/render.cpp src/palette.cpp src/buffer.cpp -o $@ $(LDFLAGS) $(LDLIBS)
 
-.buffer-test: tests/buffer_test.cpp src/buffer.cpp src/buffer.h
+.buffer-test: tests/buffer_test.cpp src/buffer.cpp src/buffer.h src/text_cells.h
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -Isrc tests/buffer_test.cpp src/buffer.cpp -o $@ $(LDFLAGS)
 
 .nanorc-test: tests/nanorc_test.cpp src/nanorc.cpp src/nanorc.h src/palette.cpp src/palette.h

@@ -116,8 +116,25 @@ static bool test_tools() {
     return buf.undo() && buf.line() == "  " && buf.cx == 2;
 }
 
+static bool test_utf8_cursor() {
+    Buffer buf;
+    buf.lines = {u8"aé界b", u8"é"};
+    buf.move_right();
+    buf.move_right();
+    if (buf.cx != 3) return false;
+    buf.move_right();
+    if (buf.cx != 6) return false;
+    buf.backspace();
+    if (buf.cx != 3 || buf.line() != u8"aéb") return false;
+    buf.move_left();
+    buf.delete_char();
+    if (buf.cx != 1 || buf.line() != "ab") return false;
+    buf.move_down();
+    return buf.cx == 0 && buf.line() == u8"é";
+}
+
 int main() {
-    if (!test_tools()) {
+    if (!test_tools() || !test_utf8_cursor()) {
         std::cerr << "FAIL: buffer tools, cursor or undo\n";
         return 1;
     }
