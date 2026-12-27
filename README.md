@@ -115,7 +115,9 @@ Ctrl-S, `:w`, `:wq` and `:x` prompt for a filename in an unnamed buffer.
 Cancelling or entering an empty name leaves the edits open. A failed write
 shows an error and keeps the buffer open, including with `:wq` and `:x`.
 New files start with owner-only access. Saving an existing regular file
-preserves its read, write and execute permission bits.
+preserves its read, write and execute permission bits. Existing LF and CRLF
+line endings (including mixed endings) and final newlines are retained.
+New line breaks use the first existing separator type, or LF for a new file.
 
 For unsaved edits, Ctrl-X displays a warning. Press Ctrl-X again to
 discard, Ctrl-S to save and keep editing, or Esc to cancel.
@@ -190,8 +192,6 @@ source code is also GPL-3.0, so the entire repository is a single license.
 
 ## Known limitations
 
-- Saving converts CRLF to LF and can remove the final newline, even if
-  the visible text is unchanged.
 - Direct text input and prompts accept printable ASCII. Cursor movement
   and deletion operate on bytes, so deleting part of a UTF-8 character
   can damage it. Wide and combining characters can display incorrectly.

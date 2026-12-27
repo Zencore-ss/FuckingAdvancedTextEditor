@@ -163,6 +163,8 @@ static void hard_wrap_line(Buffer& buf, const Config& cfg) {
     int cursor_old = buf.cx;
     std::string tail = l.substr(brk + 1);
     l.resize(brk);
+    buf.normalize_line_endings();
+    buf.line_endings.insert(buf.line_endings.begin() + buf.cy, buf.preferred_line_ending);
     buf.lines.insert(buf.lines.begin() + buf.cy + 1, tail);
     buf.cy += 1;
     buf.cx = cursor_old > brk ? cursor_old - brk - 1 : 0;

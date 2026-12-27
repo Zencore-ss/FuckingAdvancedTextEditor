@@ -54,6 +54,32 @@ static bool test_save(const std::filesystem::path& dir) {
     return (mode & (Perms::group_all | Perms::others_all)) == Perms::none;
 }
 
+static bool test_line_endings(const std::filesystem::path& dir) {
+    const auto target = dir / "line-endings";
+    for (const std::string original : {"", "a", "a\n", "a\r\n", "\n", "\r\n",
+                                       "a\r\nb\nc\r\n", "a\r", "a\r\n\r\n"}) {
+        std::ofstream(target, std::ios::binary) << original;
+        Buffer buf;
+        if (!buf.load(target.string()) || !buf.save() ||
+            read_file(target) != original) return false;
+    }
+    std::ofstream(target, std::ios::binary) << "a\r\nb\nc";
+    Buffer buf;
+    if (!buf.load(target.string())) return false;
+    buf.move_line_end();
+    buf.push_undo();
+    buf.insert_newline();
+    buf.insert_char('x');
+    if (!buf.save() || read_file(target) != "a\r\nx\r\nb\nc") return false;
+    if (!buf.undo() || !buf.save() || read_file(target) != "a\r\nb\nc") return false;
+    if (!buf.redo() || !buf.save() || read_file(target) != "a\r\nx\r\nb\nc") return false;
+    buf.move_line_start();
+    buf.backspace();
+    if (!buf.save() || read_file(target) != "ax\r\nb\nc") return false;
+    buf.cut_line();
+    return buf.save() && read_file(target) == "b\nc";
+}
+
 static bool test_tools() {
     Buffer buf;
     buf.lines = {"    code \t", "    more", "  "};
@@ -79,8 +105,8 @@ int main() {
     char pattern[] = "/tmp/fate-buffer-test-XXXXXX";
     const char* dir = mkdtemp(pattern);
     if (!dir) return 1;
-    const bool ok = test_save(dir);
+    const bool ok = test_save(dir) && test_line_endings(dir);
     std::filesystem::remove_all(dir);
-    if (!ok) std::cerr << "FAIL: atomic save or failed write handling\n";
+    if (!ok) std::cerr << "FAIL: atomic save, line endings or failed write handling\n";
     return ok ? 0 : 1;
 }

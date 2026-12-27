@@ -76,6 +76,8 @@ in the same directory. An existing temporary file blocks the save.
 FATE replaces the destination only after writing and closing the temporary
 file successfully. New files start with owner-only access. When replacing
 a regular file, FATE preserves its read, write and execute permission bits.
+Existing LF and CRLF separators (including mixed endings) and final newlines
+are retained. New line breaks use the first existing separator type, or LF.
 .TP
 .B Ctrl-X
 Close the current buffer and move to the next one; on the last buffer it

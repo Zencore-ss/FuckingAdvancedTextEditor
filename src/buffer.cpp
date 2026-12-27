@@ -10,16 +10,17 @@
 static const size_t kUndoLimit = 1000;
 
 void Buffer::push_undo() {
-    undo_stack.push_back({lines, cy, cx});
+    undo_stack.push_back({lines, line_endings, cy, cx});
     if (undo_stack.size() > kUndoLimit) undo_stack.erase(undo_stack.begin());
     redo_stack.clear();
 }
 
 bool Buffer::undo() {
     if (undo_stack.empty()) return false;
-    redo_stack.push_back({lines, cy, cx});
+    redo_stack.push_back({lines, line_endings, cy, cx});
     const Snapshot& s = undo_stack.back();
     lines = s.lines;
+    line_endings = s.line_endings;
     cy = s.cy;
     cx = s.cx;
     undo_stack.pop_back();
@@ -29,9 +30,10 @@ bool Buffer::undo() {
 
 bool Buffer::redo() {
     if (redo_stack.empty()) return false;
-    undo_stack.push_back({lines, cy, cx});
+    undo_stack.push_back({lines, line_endings, cy, cx});
     const Snapshot& s = redo_stack.back();
     lines = s.lines;
+    line_endings = s.line_endings;
     cy = s.cy;
     cx = s.cx;
     redo_stack.pop_back();
@@ -84,23 +86,41 @@ bool Buffer::apply_tool(TextTool tool, int tab_width) {
 }
 
 bool Buffer::load(const std::string& path) {
-    struct stat st;
-    if (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) return false;
-    std::ifstream f(path);
+    struct stat st {};
+    if (stat(path.c_str(), &st) != 0) return false;
+    if (!S_ISREG(st.st_mode)) { errno = EINVAL; return false; }
+    std::ifstream f(path, std::ios::binary);
     if (!f) return false;
-    lines.clear();
+
+    // Stage the entire read before changing the active document.
+    std::vector<std::string> loaded;
+    std::vector<std::string> endings;
     std::string l;
     while (std::getline(f, l)) {
-        if (!l.empty() && l.back() == '\r') l.pop_back();
-        lines.push_back(l);
+        const bool has_newline = !f.eof();
+        std::string ending = "\n";
+        if (has_newline && !l.empty() && l.back() == '\r') {
+            l.pop_back();
+            ending = "\r\n";
+        }
+        loaded.push_back(l);
+        if (has_newline) endings.push_back(ending);
     }
-    if (lines.empty()) lines.push_back("");
+    if (f.bad() || !f.eof()) { errno = EIO; return false; }
+    if (loaded.empty() || loaded.size() == endings.size()) loaded.emplace_back();
+    preferred_line_ending = endings.empty() ? "\n" : endings.front();
+    lines = std::move(loaded);
+    line_endings = std::move(endings);
     filename = path;
     cy = cx = top = wrap_offset = left = 0;
     modified = false;
     undo_stack.clear();
     redo_stack.clear();
     return true;
+}
+
+void Buffer::normalize_line_endings() {
+    line_endings.resize(lines.empty() ? 0 : lines.size() - 1, preferred_line_ending);
 }
 
 bool Buffer::save(const std::string& path) {
@@ -125,7 +145,10 @@ bool Buffer::save(const std::string& path) {
     for (size_t i = 0; i < lines.size() && ok; ++i) {
         const auto& line_text = lines[i];
         ok = std::fwrite(line_text.data(), 1, line_text.size(), f) == line_text.size();
-        if (ok && i + 1 < lines.size()) ok = std::fputc('\n', f) != EOF;
+        if (ok && i + 1 < lines.size()) {
+            const auto& ending = i < line_endings.size() ? line_endings[i] : preferred_line_ending;
+            ok = std::fwrite(ending.data(), 1, ending.size(), f) == ending.size();
+        }
     }
     // Stage privately. Restore ordinary access bits only after a full write.
     if (ok && (std::ferror(f) || std::fflush(f) != 0)) ok = false;
@@ -156,11 +179,13 @@ void Buffer::insert_char(int ch) {
 }
 
 void Buffer::insert_newline() {
+    normalize_line_endings();
     std::string& l = line();
     if (cx > (int)l.size()) cx = l.size();
     std::string right = l.substr(cx);
     l.resize(cx);
     lines.insert(lines.begin() + cy + 1, right);
+    line_endings.insert(line_endings.begin() + cy, preferred_line_ending);
     cy++;
     cx = 0;
     modified = true;
@@ -172,6 +197,8 @@ void Buffer::backspace() {
         cx--;
         modified = true;
     } else if (cy > 0) {
+        normalize_line_endings();
+        line_endings.erase(line_endings.begin() + cy - 1);
         cx = (int)lines[cy - 1].size();
         lines[cy - 1] += lines[cy];
         lines.erase(lines.begin() + cy);
@@ -186,6 +213,8 @@ void Buffer::delete_char() {
         l.erase(cx, 1);
         modified = true;
     } else if (cy + 1 < (int)lines.size()) {
+        normalize_line_endings();
+        line_endings.erase(line_endings.begin() + cy);
         lines[cy] += lines[cy + 1];
         lines.erase(lines.begin() + cy + 1);
         modified = true;
@@ -200,6 +229,8 @@ void Buffer::cut_line() {
         modified = true;
         return;
     }
+    normalize_line_endings();
+    line_endings.erase(line_endings.begin() + std::min(cy, num_lines() - 2));
     lines.erase(lines.begin() + cy);
     if (cy >= (int)lines.size()) cy = lines.size() - 1;
     cx = 0;
@@ -208,6 +239,8 @@ void Buffer::cut_line() {
 
 void Buffer::paste_clip() {
     if (clipboard.empty()) return;
+    normalize_line_endings();
+    line_endings.insert(line_endings.begin() + cy, preferred_line_ending);
     lines.insert(lines.begin() + cy + 1, clipboard);
     cy++;
     cx = 0;
