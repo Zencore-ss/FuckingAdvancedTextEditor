@@ -133,7 +133,12 @@ static bool save_buffer(Buffer& buf, std::string& message) {
     }
     if (!buf.save(name)) {
         const int error = errno;
-        message = std::string("Save failed: ") + std::strerror(error) + " (" + name + ")";
+        if (error == ELOOP)
+            message = "Save refused: symbolic link; open its target explicitly";
+        else if (error == EMLINK)
+            message = "Save refused: file has multiple hard links";
+        else
+            message = std::string("Save failed: ") + std::strerror(error) + " (" + name + ")";
         return false;
     }
     message = "Saved " + buf.filename;
@@ -319,6 +324,22 @@ int main(int argc, char** argv) {
     bkgd(COLOR_PAIR(get_pair(FATE_TEXT, FATE_BASE)));
 
     std::vector<Buffer> buffers;
+    std::string open_error;
+    const auto open_initial = [&](const std::string& path) {
+        Buffer b;
+        if (b.load(path)) {
+            buffers.push_back(std::move(b));
+            return;
+        }
+        // An unreadable existing file must never become an empty named buffer.
+        struct stat existing {};
+        if (lstat(path.c_str(), &existing) != 0 && errno == ENOENT) {
+            b.filename = path;
+            buffers.push_back(std::move(b));
+        } else {
+            open_error = "Unable to open " + path;
+        }
+    };
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         struct stat st;
@@ -331,18 +352,14 @@ int main(int argc, char** argv) {
                     std::string p = g.gl_pathv[k];
                     struct stat pst;
                     if (stat(p.c_str(), &pst) == 0 && S_ISDIR(pst.st_mode)) continue;
-                    Buffer b;
-                    if (!b.load(p)) b.filename = p;
-                    buffers.push_back(std::move(b));
+                    open_initial(p);
                 }
                 globfree(&g);
                 continue;
             }
             globfree(&g);
         }
-        Buffer b;
-        if (!b.load(arg)) b.filename = arg;
-        buffers.push_back(std::move(b));
+        open_initial(arg);
     }
     if (buffers.empty()) buffers.push_back(Buffer());
 
@@ -354,6 +371,7 @@ int main(int argc, char** argv) {
     std::string message = "Welcome to FATE  ·  ^S save  ·  ^X exit  ·  Alt+C config  ·  Alt+T tools";
     if (buffers.size() > 1)
         message = std::to_string(buffers.size()) + " files  ·  ^N next  ^P previous  ·  ^X closes one";
+    if (!open_error.empty()) message = open_error;
     std::string prompt;
 
     bool running = true;

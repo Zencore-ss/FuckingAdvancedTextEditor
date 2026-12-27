@@ -118,6 +118,9 @@ New files start with owner-only access. Saving an existing regular file
 preserves its read, write and execute permission bits. Existing LF and CRLF
 line endings (including mixed endings) and final newlines are retained.
 New line breaks use the first existing separator type, or LF for a new file.
+To avoid replacing filesystem links, saves to a symbolic link or a file
+with multiple hard links are refused; open a regular, singly linked target
+explicitly. Existing unreadable files are not opened as empty named buffers.
 
 For unsaved edits, Ctrl-X displays a warning. Press Ctrl-X again to
 discard, Ctrl-S to save and keep editing, or Esc to cancel.

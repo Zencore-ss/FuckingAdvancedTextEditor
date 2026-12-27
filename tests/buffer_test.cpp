@@ -54,6 +54,25 @@ static bool test_save(const std::filesystem::path& dir) {
     return (mode & (Perms::group_all | Perms::others_all)) == Perms::none;
 }
 
+static bool test_links(const std::filesystem::path& dir) {
+    const auto target = dir / "link-target";
+    const auto symlink = dir / "symlink";
+    const auto hardlink = dir / "hardlink";
+    std::ofstream(target) << "original";
+    std::filesystem::create_symlink(target, symlink);
+    Buffer buf;
+    if (!buf.load(symlink.string())) return false;
+    buf.insert_char('x');
+    if (buf.save() || !buf.modified || !std::filesystem::is_symlink(symlink) ||
+        read_file(target) != "original") return false;
+    std::filesystem::create_hard_link(target, hardlink);
+    if (buf.save(hardlink.string()) || buf.save(target.string()) ||
+        !buf.modified || read_file(target) != "original" ||
+        !std::filesystem::equivalent(target, hardlink)) return false;
+    if (buf.load((dir / "directory").string()) || buf.line() != "xoriginal") return false;
+    return true;
+}
+
 static bool test_line_endings(const std::filesystem::path& dir) {
     const auto target = dir / "line-endings";
     for (const std::string original : {"", "a", "a\n", "a\r\n", "\n", "\r\n",
@@ -105,7 +124,7 @@ int main() {
     char pattern[] = "/tmp/fate-buffer-test-XXXXXX";
     const char* dir = mkdtemp(pattern);
     if (!dir) return 1;
-    const bool ok = test_save(dir) && test_line_endings(dir);
+    const bool ok = test_save(dir) && test_line_endings(dir) && test_links(dir);
     std::filesystem::remove_all(dir);
     if (!ok) std::cerr << "FAIL: atomic save, line endings or failed write handling\n";
     return ok ? 0 : 1;

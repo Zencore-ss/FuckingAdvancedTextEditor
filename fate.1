@@ -40,8 +40,9 @@ or
 itself (sorted), so quoted patterns like
 .B "*/*"
 work too. Directories among the arguments are skipped. A file that does
-not exist or cannot be read becomes a new empty buffer with that name,
-written on the first save. Every file is loaded fully into memory at
+not exist becomes a new empty buffer with that name,
+written on the first save. Existing unreadable files are skipped with an error.
+Every file is loaded fully into memory at
 startup; opening very large sets of files costs proportional memory.
 .SH BUFFERS
 When more than one file is open, the status bar shows the current buffer
@@ -78,6 +79,8 @@ file successfully. New files start with owner-only access. When replacing
 a regular file, FATE preserves its read, write and execute permission bits.
 Existing LF and CRLF separators (including mixed endings) and final newlines
 are retained. New line breaks use the first existing separator type, or LF.
+Saves to symbolic links or files with multiple hard links are refused
+to prevent replacing filesystem links. Open a regular, singly linked target.
 .TP
 .B Ctrl-X
 Close the current buffer and move to the next one; on the last buffer it

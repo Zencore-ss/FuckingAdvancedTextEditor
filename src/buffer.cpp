@@ -129,6 +129,10 @@ bool Buffer::save(const std::string& path) {
     struct stat existing {};
     const bool found = lstat(target.c_str(), &existing) == 0;
     if (!found && errno != ENOENT) return false;
+    // Atomic replacement would break links or replace a non-regular file.
+    if (found && S_ISLNK(existing.st_mode)) { errno = ELOOP; return false; }
+    if (found && !S_ISREG(existing.st_mode)) { errno = EINVAL; return false; }
+    if (found && existing.st_nlink > 1) { errno = EMLINK; return false; }
     std::string tmp = target + ".fate.tmp";
     // Never truncate an existing file (or follow a link) at the staging path.
     const int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR);
@@ -158,6 +162,16 @@ bool Buffer::save(const std::string& path) {
     }
     // Closing the stream can still report a delayed error.
     if (std::fclose(f) != 0) ok = false;
+    if (ok) {
+        struct stat now {};
+        const bool present = lstat(target.c_str(), &now) == 0;
+        if (present != found || (present && (now.st_dev != existing.st_dev ||
+                now.st_ino != existing.st_ino || !S_ISREG(now.st_mode) || now.st_nlink > 1)) ||
+                (!present && errno != ENOENT)) {
+            errno = EAGAIN;
+            ok = false;
+        }
+    }
     if (!ok || std::rename(tmp.c_str(), target.c_str()) != 0) {
         const int error = errno;
         std::remove(tmp.c_str());
