@@ -193,6 +193,45 @@ void Buffer::insert_char(int ch) {
     modified = true;
 }
 
+void Buffer::insert_text(const std::string& text) {
+    if (text.empty()) return;
+    // Split only terminal line separators; never apply typing settings.
+    std::vector<std::string> parts(1);
+    std::vector<std::string> endings;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '\r' || text[i] == '\n') {
+            if (text[i] == '\r' && i + 1 < text.size() && text[i + 1] == '\n') {
+                endings.emplace_back("\r\n");
+                ++i;
+            } else {
+                endings.push_back(text[i] == '\n' ? "\n" : preferred_line_ending);
+            }
+            parts.emplace_back();
+        } else {
+            parts.back() += text[i];
+        }
+    }
+
+    push_undo();
+    normalize_line_endings();
+    const auto pos = text_boundary(line(), cx);
+    if (parts.size() == 1) {
+        line().insert(pos, text);
+        cx = static_cast<int>(pos + text.size());
+    } else {
+        const auto suffix = line().substr(pos);
+        const int last_size = static_cast<int>(parts.back().size());
+        line().resize(pos);
+        line() += parts.front();
+        parts.back() += suffix;
+        lines.insert(lines.begin() + cy + 1, parts.begin() + 1, parts.end());
+        line_endings.insert(line_endings.begin() + cy, endings.begin(), endings.end());
+        cy += static_cast<int>(parts.size()) - 1;
+        cx = last_size;
+    }
+    modified = true;
+}
+
 void Buffer::insert_newline() {
     normalize_line_endings();
     std::string& l = line();

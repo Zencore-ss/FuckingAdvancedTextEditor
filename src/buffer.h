@@ -38,6 +38,7 @@ struct Buffer {
     bool apply_tool(TextTool tool, int tab_width);
 
     void insert_char(int ch);
+    void insert_text(const std::string& text);
     void insert_newline();
     void hard_wrap(int width);
     void normalize_line_endings();

@@ -159,6 +159,14 @@ eligible space or tab at or before the limit with a line break. The cursor stays
 if it was beyond the split. Each input
 can split the line once. Pasting a line with Ctrl-U or `p` skips this check.
 
+External clipboard paste in Insert mode uses bracketed paste when the
+terminal supports it. The entire paste is inserted in one undo step;
+Tabs, spacing, UTF-8 bytes and LF/CRLF line endings are preserved. A lone
+CR from the terminal is treated as a newline using the file's preferred
+separator. Auto-indent, tab expansion and hard wrap do not run on pasted
+text. Incomplete or larger-than-16-MiB pastes are rejected. Terminals that
+do not support bracketed paste still send individual keystrokes.
+
 ### Saved settings
 
 FATE uses `~/.config/fate/fate.conf` under the account home directory.
@@ -195,7 +203,7 @@ source code is also GPL-3.0, so the entire repository is a single license.
 
 ## Known limitations
 
-- Direct text input and prompts accept printable ASCII. Cursor movement
+- Direct text input and prompts accept printable ASCII; external bracketed paste preserves UTF-8. Cursor movement
   and deletion preserve whole valid UTF-8 code points. The cursor and
   horizontal scrolling use terminal cells, including tab stops. Combining
   characters and wide glyphs clipped at a viewport boundary use placeholders;

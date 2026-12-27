@@ -1,5 +1,6 @@
 #include "pages.h"
 #include "palette.h"
+#include "paste.h"
 #include <algorithm>
 #include <ncurses.h>
 
@@ -53,7 +54,11 @@ static bool draw_page(const char* title, const char* hints) {
 static int page_key() {
     const int previous = curs_set(0);
     refresh();
-    const int ch = getch();
+    int ch = getch();
+    if (ch == PASTE_BEGIN) {
+        read_terminal_paste();
+        ch = KEY_RESIZE; // Discard paste without interpreting menu shortcuts.
+    }
     if (previous != ERR) curs_set(previous);
     return ch;
 }

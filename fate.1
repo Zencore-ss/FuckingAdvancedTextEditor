@@ -146,6 +146,12 @@ you type at the last space or tab within
 The cursor moves to the new line only when it was beyond the split.
 Lines without a break point stay long. Hard wrap counts bytes.
 Leave hard wrap off for display-only wrapping.
+.PP
+When the terminal supports bracketed paste, external clipboard text is
+inserted in Insert mode as one undoable operation without automatic
+indentation, tab expansion, or hard wrapping. UTF-8 bytes and LF/CRLF
+separators are preserved; a lone CR becomes the preferred separator.
+Incomplete or larger-than-16-MiB pastes are rejected.
 .SH NORMAL MODE
 Enter with
 .BR Esc .

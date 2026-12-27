@@ -1,5 +1,6 @@
 #include "palette.h"
 #include "render.h"
+#include "paste.h"
 
 #include <cstdio>
 #include <clocale>
@@ -161,6 +162,16 @@ static bool test_unwrapped_cursor() {
     return true;
 }
 
+static bool test_paste_protocol() {
+    // Control bytes inside the paste must remain data, not shortcuts.
+    const std::string data = u8"  one\r\n\t two\n    é界\033[A\030";
+    const std::string framed = data + "\033[201~";
+    for (auto it = framed.rbegin(); it != framed.rend(); ++it)
+        if (ungetch(static_cast<unsigned char>(*it)) == ERR) return false;
+    const auto pasted = read_terminal_paste();
+    return pasted && *pasted == data;
+}
+
 int main() {
     std::setlocale(LC_ALL, "");
     std::FILE* input = std::tmpfile();
@@ -169,7 +180,7 @@ int main() {
     SCREEN* screen = newterm("xterm-256color", output, input);
     if (!screen) return 1;
     palette_init();
-    const bool ok = test_footer() && test_soft_wrap() && test_unwrapped_cursor();
+    const bool ok = test_footer() && test_soft_wrap() && test_unwrapped_cursor() && test_paste_protocol();
     endwin();
     delscreen(screen);
     std::fclose(input);

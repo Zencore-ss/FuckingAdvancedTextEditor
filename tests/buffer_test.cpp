@@ -149,6 +149,24 @@ static bool test_hard_wrap_cursor() {
     return true;
 }
 
+static bool test_multiline_paste(const std::filesystem::path& dir) {
+    const auto target = dir / "paste";
+    std::ofstream(target, std::ios::binary) << "prefixsuffix\r\nnext";
+    Buffer buf;
+    if (!buf.load(target.string())) return false;
+    buf.cx = 6;
+    const std::string paste = u8"  one\r\n\t two\n    é界\n";
+    buf.insert_text(paste);
+    const auto expected = "prefix" + paste + "suffix\r\nnext";
+    if (buf.cy != 3 || buf.cx != 0 || buf.undo_stack.size() != 1 ||
+        !buf.save() || read_file(target) != expected) return false;
+    if (!buf.undo() || buf.cy != 0 || buf.cx != 6 ||
+        !buf.save() || read_file(target) != "prefixsuffix\r\nnext") return false;
+    if (!buf.redo() || !buf.save() || read_file(target) != expected) return false;
+    buf.insert_text("");
+    return buf.undo_stack.size() == 1;
+}
+
 int main() {
     if (!test_tools() || !test_utf8_cursor() || !test_hard_wrap_cursor()) {
         std::cerr << "FAIL: buffer tools, cursor or undo\n";
@@ -157,7 +175,7 @@ int main() {
     char pattern[] = "/tmp/fate-buffer-test-XXXXXX";
     const char* dir = mkdtemp(pattern);
     if (!dir) return 1;
-    const bool ok = test_save(dir) && test_line_endings(dir) && test_links(dir);
+    const bool ok = test_save(dir) && test_line_endings(dir) && test_links(dir) && test_multiline_paste(dir);
     std::filesystem::remove_all(dir);
     if (!ok) std::cerr << "FAIL: atomic save, line endings or failed write handling\n";
     return ok ? 0 : 1;

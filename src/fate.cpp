@@ -4,6 +4,7 @@
 #include "render.h"
 #include "palette.h"
 #include "pages.h"
+#include "paste.h"
 #include <ncurses.h>
 #include <glob.h>
 #include <sys/stat.h>
@@ -102,19 +103,30 @@ static void reload_nanorc(const Config& cfg) {
 }
 
 static bool prompt_line(const std::string& label, std::string& out) {
-    int H, W; getmaxyx(stdscr, H, W);
-    int y = H - 2;
     int p = get_pair(FATE_PEACH, FATE_BASE);
     out.clear();
     while (true) {
+        int H, W; getmaxyx(stdscr, H, W);
+        if (H < 3 || W < 1) return false;
+        const int y = H - 2;
+        const std::string text = label + out;
+        const auto start = text.size() >= static_cast<std::size_t>(W)
+            ? text.size() - static_cast<std::size_t>(W) + 1 : 0;
         attron(COLOR_PAIR(p));
         mvhline(y, 0, ' ', W);
-        mvaddstr(y, 0, (label + out).c_str());
+        mvaddnstr(y, 0, text.c_str() + start, W - 1);
         attroff(COLOR_PAIR(p));
-        move(y, std::min<int>(label.size() + out.size(), W - 1));
+        move(y, static_cast<int>(text.size() - start));
         refresh();
 
         int ch = getch();
+        if (ch == PASTE_BEGIN) {
+            const auto pasted = read_terminal_paste();
+            if (pasted && std::all_of(pasted->begin(), pasted->end(),
+                    [](unsigned char c) { return c >= 32 && c < 127; }))
+                out += *pasted;
+            continue;
+        }
         if (ch == 27 || ch == 3) return false;
         if (ch == '\n' || ch == '\r') return true;
         if (ch == KEY_BACKSPACE || ch == 127 || ch == 8) {
@@ -350,6 +362,7 @@ int main(int argc, char** argv) {
     }
     if (buffers.empty()) buffers.push_back(Buffer());
 
+    const bool bracketed_paste = enable_terminal_paste();
     Config cfg = load_config();
     apply_mouse(cfg);
     reload_nanorc(cfg);
@@ -388,6 +401,20 @@ int main(int argc, char** argv) {
 
         int ch = getch();
         if (ch == KEY_RESIZE) continue;
+        if (ch == PASTE_BEGIN) {
+            const auto pasted = read_terminal_paste();
+            if (confirm_discard) {
+                confirm_discard = false;
+                message = "Close cancelled; paste ignored";
+            } else if (!pasted) message = "Incomplete or oversized paste rejected";
+            else if (mode != MODE_INSERT || view.rows.empty())
+                message = "Paste requires visible Insert mode";
+            else {
+                buf.insert_text(*pasted);
+                message = "Pasted clipboard text";
+            }
+            continue;
+        }
         if (confirm_discard) {
             confirm_discard = false;
             if (ch == 24) {
@@ -523,11 +550,14 @@ int main(int argc, char** argv) {
             case '0': buf.move_line_start();break;
             case '$': buf.move_line_end();  break;
             case 'G': buf.move_file_end();  break;
-            case 'g': { int c2 = getch(); if (c2 == 'g') buf.move_file_start(); } break;
+            case 'g': { int c2 = getch(); if (c2 == PASTE_BEGIN) ungetch(c2);
+                        else if (c2 == 'g') buf.move_file_start(); } break;
             case 'x': buf.push_undo(); buf.delete_char();    break;
-            case 'd': { int c2 = getch(); if (c2 == 'd') {
+            case 'd': { int c2 = getch(); if (c2 == PASTE_BEGIN) ungetch(c2);
+                        else if (c2 == 'd') {
                             buf.push_undo(); buf.cut_line(); } } break;
-            case 'y': { int c2 = getch(); if (c2 == 'y')
+            case 'y': { int c2 = getch(); if (c2 == PASTE_BEGIN) ungetch(c2);
+                        else if (c2 == 'y')
                             buf.clipboard = buf.line(); } break;
             case 'p': buf.push_undo(); buf.paste_clip();     break;
             case 'u': message = buf.undo() ? "Undo" : "Nothing to undo"; break;
@@ -639,6 +669,7 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (bracketed_paste) disable_terminal_paste();
     endwin();
     save_config(cfg);
     return 0;
