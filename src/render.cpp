@@ -52,7 +52,7 @@ const LineStyle& style_for(const std::string& l, const Syntax* syn,
 
 std::string shortcut_footer(Mode mode, int width) {
     std::string text;
-    const std::string gap = width >= 78 ? "  " : " ";
+    const std::string gap = width >= 88 ? "  " : " ";
     const auto add = [&](const std::string& shortcut) {
         const std::string item = text.empty() ? shortcut : gap + shortcut;
         if (text.size() + item.size() <= static_cast<size_t>(width))
@@ -60,7 +60,8 @@ std::string shortcut_footer(Mode mode, int width) {
     };
     add("^G Help");
     add(mode == MODE_INSERT ? "Esc Normal" : "i Insert");
-    add("F2 Settings");
+    add("Alt+C Config");
+    add("Alt+T Tools");
     if (mode == MODE_NORMAL) add(": Command");
     add("^S Save");
     add("^X Close");

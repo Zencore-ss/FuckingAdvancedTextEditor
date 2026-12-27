@@ -1,4 +1,4 @@
-.TH FATE 1 "2026-12-15" "fate 0.1.0" "User Commands"
+.TH FATE 1 "2026-12-15" "fate 0.7.0" "User Commands"
 .SH NAME
 fate \- terminal text editor, a hybrid of nano's approachability and vi's modal editing
 .SH SYNOPSIS
@@ -48,8 +48,9 @@ When more than one file is open, the status bar shows the current buffer
 as
 .BI [ i / N ] .
 .TP
-.B F3 / F4
-Move to the next / previous buffer (wraps around). Each buffer keeps its
+.B Alt+Right / Alt+Left
+Move to the next / previous buffer in either mode (wraps around).
+Ctrl-N / Ctrl-P and F3 / F4 do the same. Each buffer keeps its
 own cursor position, scroll state, undo history, and clipboard.
 .TP
 .BR :n " / " :prev
@@ -384,4 +385,4 @@ license; see
 or the LICENSE file in the source repository.
 .SH AUTHORS
 fate is developed by Zenrich Shadowstep (Zencore-ss).
-This manual page documents observed behavior as of fate 0.1.0.
+This manual page documents observed behavior as of fate 0.7.0.
