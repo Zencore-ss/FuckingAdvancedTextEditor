@@ -5,6 +5,7 @@
 #include "palette.h"
 #include "pages.h"
 #include "paste.h"
+#include "keys.h"
 #include <ncurses.h>
 #include <glob.h>
 #include <sys/stat.h>
@@ -319,6 +320,7 @@ int main(int argc, char** argv) {
     define_key("\033t", KEY_F(5)); // Alt+T
     define_key("\033[1;3C", KEY_F(3));
     define_key("\033[1;3D", KEY_F(4));
+    register_editing_keys();
     curs_set(1);
     palette_init();
     bkgd(COLOR_PAIR(get_pair(FATE_TEXT, FATE_BASE)));
@@ -480,6 +482,9 @@ int main(int argc, char** argv) {
             message = "Resize terminal to edit";
             continue;
         }
+
+        if (ch == FATE_CTRL_HOME) { buf.move_file_start(); continue; }
+        if (ch == FATE_CTRL_END) { buf.move_file_end(); continue; }
 
         if (mode == MODE_INSERT) {
             if (ch == 11) { buf.push_undo(); buf.cut_line();   message = "Line cut";   continue; }

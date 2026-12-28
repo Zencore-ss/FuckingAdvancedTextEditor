@@ -16,7 +16,7 @@ endif
 FATE_CPPFLAGS := -DFATE_SYNTAX_DIR='"$(FATE_SYNTAX_DIR)"'
 
 SRCS := src/fate.cpp src/pages.cpp src/palette.cpp src/nanorc.cpp src/buffer.cpp src/config.cpp src/render.cpp
-HDRS := src/paste.h src/text_cells.h src/pages.h src/palette.h src/nanorc.h src/buffer.h src/config.h src/render.h
+HDRS := src/keys.h src/paste.h src/text_cells.h src/pages.h src/palette.h src/nanorc.h src/buffer.h src/config.h src/render.h
 
 fate: $(SRCS) $(HDRS) nano/syntax/
 	$(CXX) $(CPPFLAGS) $(FATE_CPPFLAGS) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS) $(LDLIBS)

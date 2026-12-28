@@ -1,6 +1,7 @@
 #include "palette.h"
 #include "render.h"
 #include "paste.h"
+#include "keys.h"
 #include "pages.h"
 
 #include <cstdio>
@@ -202,6 +203,25 @@ static bool test_paste_protocol(int input_write_fd) {
     return buf.undo() && buf.lines == std::vector<std::string>{""};
 }
 
+static bool test_editing_keys(int input_write_fd) {
+    register_editing_keys();
+    wtimeout(stdscr, 2000);
+    const std::string bytes = "\033[1;5H\033[1;5F\033[7;5~\033[8;5~"
+                              "\033[1;5~\033[4;5~";
+    if (write(input_write_fd, bytes.data(), bytes.size()) !=
+        static_cast<ssize_t>(bytes.size())) return render_failure(__LINE__);
+    for (int expected : {FATE_CTRL_HOME, FATE_CTRL_END, FATE_CTRL_HOME,
+                         FATE_CTRL_END, FATE_CTRL_HOME, FATE_CTRL_END})
+        if (getch() != expected) return render_failure(__LINE__);
+    wtimeout(stdscr, -1);
+    Buffer buf;
+    buf.lines = {"first", "last"};
+    buf.move_file_end();
+    if (buf.cy != 1 || buf.cx != 4) return render_failure(__LINE__);
+    buf.move_file_start();
+    return buf.cy == 0 && buf.cx == 0;
+}
+
 static bool test_settings_layout() {
     if (resizeterm(10, 32) == ERR) return render_failure(__LINE__);
     Menu menu{{
@@ -248,6 +268,7 @@ int main() {
         }
     };
     run("bracketed paste protocol", [&] { return test_paste_protocol(input_pipe[1]); });
+    run("modified navigation keys", [&] { return test_editing_keys(input_pipe[1]); });
     run("footer", test_footer);
     run("soft wrap", test_soft_wrap);
     run("unwrapped cursor", test_unwrapped_cursor);

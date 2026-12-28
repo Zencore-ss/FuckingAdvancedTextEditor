@@ -83,7 +83,9 @@ previous one. Use Ctrl-N/P if your terminal intercepts Alt+arrows.
 ## Keys
 
 The shortcut row follows the current mode and shows complete key labels
-that fit the terminal width. Use Ctrl-G for the shortcut guide.
+that fit the terminal width. Use Ctrl-G for the shortcut guide. Ctrl-Home
+and Ctrl-End jump to the beginning and end of the document in either mode
+when the terminal reports the modified keys.
 
 Insert mode:
     ^S   Save          ^X   Exit          ^K   Cut line

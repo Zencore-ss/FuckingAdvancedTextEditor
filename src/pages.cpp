@@ -76,6 +76,7 @@ void show_help() {
         "  Alt+C > Soft wrap  Wrap the display without editing the file",
         "  Esc             Enter NORMAL mode",
         "  Tab             Insert spaces or a tab, per settings",
+        "  Ctrl+Home/End   File start/end (both modes)",
         "",
         "NORMAL mode (after Esc):",
         "  i a A I o O     Enter INSERT mode",
