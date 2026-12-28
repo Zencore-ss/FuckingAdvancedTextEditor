@@ -1,6 +1,7 @@
 CXX      ?= c++
 CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra
 LDLIBS   ?= -lncursesw
+CPPFLAGS += -DNCURSES_WIDECHAR
 
 PREFIX     ?= /usr/local
 BINDIR     ?= $(PREFIX)/bin
