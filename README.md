@@ -115,7 +115,12 @@ Ctrl-S, `:w`, `:wq` and `:x` prompt for a filename in an unnamed buffer.
 Cancelling or entering an empty name leaves the edits open. A failed write
 shows an error and keeps the buffer open, including with `:wq` and `:x`.
 New files start with owner-only access. Saving an existing regular file
-preserves its read, write and execute permission bits.
+preserves its read, write and execute permission bits. Existing LF and CRLF
+line endings (including mixed endings) and final newlines are retained.
+New line breaks use the first existing separator type, or LF for a new file.
+To avoid replacing filesystem links, saves to a symbolic link or a file
+with multiple hard links are refused; open a regular, singly linked target
+explicitly. Existing unreadable files are not opened as empty named buffers.
 
 For unsaved edits, Ctrl-X displays a warning. Press Ctrl-X again to
 discard, Ctrl-S to save and keep editing, or Esc to cancel.
@@ -150,15 +155,24 @@ history untouched.
 **Hard wrap** works independently. Leave it off for display-only wrapping.
 After printable ASCII input (including `/`) or Tab, hard wrap checks the
 entire current line. If it exceeds the byte limit, FATE replaces the last
-eligible space or tab at or before the limit with a line break. It moves
-the cursor to the new line even if you typed before the split. Each input
+eligible space or tab at or before the limit with a line break. The cursor stays at the edited location, moving to the new line only
+if it was beyond the split. Each input
 can split the line once. Pasting a line with Ctrl-U or `p` skips this check.
+
+External clipboard paste in Insert mode uses bracketed paste when the
+terminal supports it. The entire paste is inserted in one undo step;
+Tabs, spacing, UTF-8 bytes and LF/CRLF line endings are preserved. A lone
+CR from the terminal is treated as a newline using the file's preferred
+separator. Auto-indent, tab expansion and hard wrap do not run on pasted
+text. Incomplete or larger-than-16-MiB pastes are rejected. Terminals that
+do not support bracketed paste still send individual keystrokes.
 
 ### Saved settings
 
 FATE uses `~/.config/fate/fate.conf` under the account home directory.
-Use **Save settings** in F2 to write immediately. FATE also attempts to
-save settings on normal exit.
+Settings take effect in the current session immediately; saving is not
+required to apply them. Use **Save settings** in F2 to persist immediately.
+FATE also saves settings on normal exit and reports write failures.
 
     tab_width     integer, 1-16, default 4
     line_numbers  0 or 1, default 1
@@ -190,15 +204,14 @@ source code is also GPL-3.0, so the entire repository is a single license.
 
 ## Known limitations
 
-- Saving converts CRLF to LF and can remove the final newline, even if
-  the visible text is unchanged.
-- Direct text input and prompts accept printable ASCII. Cursor movement
-  and deletion operate on bytes, so deleting part of a UTF-8 character
-  can damage it. Wide and combining characters can display incorrectly.
+- Direct text input and prompts accept printable ASCII; external bracketed paste preserves UTF-8. Cursor movement
+  and deletion preserve whole valid UTF-8 code points. The cursor and
+  horizontal scrolling use terminal cells, including tab stops. Combining
+  characters and wide glyphs clipped at a viewport boundary use placeholders;
+  full grapheme editing is not yet supported.
 - Help and Settings respond to resizing, but text can still clip in very
   small terminals. Enlarge the terminal or hide the on-screen keyboard.
-  Help needs at least 18 columns by 8 rows. Settings needs at least 32
-  columns by 9 rows and enough space for the selected description.
+  Settings and Help require at least 32 columns by 8 rows.
 - Hard wrap counts bytes and leaves lines without a suitable break point long.
 - Search has no replace. Use Ctrl-F or `:/pattern` and repeat with n/N.
 - Files load in full. Undo stores full snapshots and can leave a buffer

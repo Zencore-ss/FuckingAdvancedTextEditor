@@ -1,9 +1,14 @@
 #include "palette.h"
 #include "render.h"
+#include "paste.h"
+#include "pages.h"
 
 #include <cstdio>
+#include <clocale>
+#include <cstdlib>
 #include <iostream>
 #include <string>
+#include <unistd.h>
 
 static std::string row_text(int row) {
     std::string text;
@@ -122,17 +127,135 @@ static bool test_soft_wrap() {
            buf.wrap_offset == 0 && !buf.modified && buf.undo_stack.empty();
 }
 
+static bool render_failure(int line) {
+    std::cerr << "  assertion at render_test.cpp:" << line << '\n';
+    return false;
+}
+
+static bool test_unwrapped_cursor() {
+    Config cfg;
+    cfg.line_numbers = cfg.auto_indent = cfg.syntax_on = cfg.expand_tab =
+        cfg.hard_wrap = cfg.soft_wrap = cfg.mouse = false;
+    Buffer buf;
+    buf.lines = {"Allowed.doctypes = none", "\tAllowed.doctypes = none", "next"};
+    if (resizeterm(8, 40) == ERR) return render_failure(__LINE__);
+    const auto draw = [&] { return render_draw(buf, cfg, nullptr, MODE_INSERT, "", ""); };
+    buf.move_line_end();
+    auto view = draw();
+    if (view.cursor_x != 23 || view.cursor_y != 0) return render_failure(__LINE__);
+    buf.backspace();
+    view = draw();
+    if (buf.line() != "Allowed.doctypes = non" || view.cursor_x != 22 ||
+        row_text(0).substr(0, 22) != buf.line()) return render_failure(__LINE__);
+    view.place_cursor(buf, cfg, 1, 21);
+    if (buf.cy != 1 || buf.cx != 18) return render_failure(__LINE__);
+    buf.move_line_end();
+    view = draw();
+    if (view.cursor_x != 27 || row_text(1).substr(0, 27) !=
+        "    Allowed.doctypes = none") return render_failure(__LINE__);
+    if (resizeterm(8, 12) == ERR) return render_failure(__LINE__);
+    view = draw();
+    if (view.cursor_x != 11 || buf.left != 16) return render_failure(__LINE__);
+    buf.backspace();
+    view = draw();
+    if (view.cursor_x != 10 || row_text(1).substr(0, 10) != "ypes = non") return render_failure(__LINE__);
+    if (resizeterm(8, 40) == ERR) return render_failure(__LINE__);
+    buf.move_file_start();
+    buf.lines[0] = u8"aé界b";
+    buf.move_line_end();
+    view = draw();
+    if (std::setlocale(LC_CTYPE, nullptr) && MB_CUR_MAX > 1 &&
+        view.cursor_x != 5) return render_failure(__LINE__);
+    return true;
+}
+
+static bool test_paste_protocol(int input_write_fd) {
+    // Exercise ncurses' actual input path, not ungetch(), which bypasses
+    // newline translation. Include both literal escape text and control bytes.
+    raw();
+    noecho();
+    // A pipe cannot enter termios raw mode. Retain eight-bit input as raw()
+    // does on a real TTY, rather than testing the pipe's seven-bit default.
+    if (meta(stdscr, TRUE) == ERR) return render_failure(__LINE__);
+    nl();
+    keypad(stdscr, TRUE);
+    if (define_key("\033[200~", PASTE_BEGIN) == ERR) return render_failure(__LINE__);
+    wtimeout(stdscr, 2000);
+    const std::string data = u8"  one\r\n\t two\n    é界\033[A\030\\n\\r\rfinal";
+    const std::string framed = "\033[200~" + data + "\033[201~\r";
+    if (write(input_write_fd, framed.data(), framed.size()) !=
+        static_cast<ssize_t>(framed.size())) return render_failure(__LINE__);
+    if (getch() != PASTE_BEGIN) return render_failure(__LINE__);
+    const auto pasted = read_terminal_paste();
+    wtimeout(stdscr, 2000);
+    const int enter = getch();
+    wtimeout(stdscr, -1);
+    if (!pasted || *pasted != data || enter != '\n') return render_failure(__LINE__);
+
+    Buffer buf;
+    buf.preferred_line_ending = "\r\n";
+    buf.insert_text(*pasted);
+    if (buf.lines != std::vector<std::string>{"  one", "\t two",
+            u8"    é界\033[A\030\\n\\r", "final"} ||
+        buf.line_endings != std::vector<std::string>{"\r\n", "\n", "\r\n"} ||
+        buf.undo_stack.size() != 1) return render_failure(__LINE__);
+    return buf.undo() && buf.lines == std::vector<std::string>{""};
+}
+
+static bool test_settings_layout() {
+    if (resizeterm(10, 32) == ERR) return render_failure(__LINE__);
+    Menu menu{{
+        {"Short", "Short description."},
+        {"Long", "This description occupies two lines at this exact terminal width."},
+        {"Third", "Third description."},
+    }};
+    const auto draw = [&] {
+        if (ungetch(27) == ERR) return render_failure(__LINE__);
+        return menu.read_key("Settings", "Esc back") == 27;
+    };
+    if (!draw()) return render_failure(__LINE__);
+    const auto header = row_text(0);
+    const auto footer = row_text(LINES - 1);
+    const auto third = row_text(3);
+    if (ungetch(27) == ERR || ungetch(KEY_DOWN) == ERR ||
+        menu.read_key("Settings", "Esc back") != 27 ||
+        menu.selected != 1 || row_text(0) != header ||
+        row_text(LINES - 1) != footer || row_text(3) != third ||
+        row_text(5).find("This description") != 0 ||
+        row_text(6).find_first_not_of(' ') == std::string::npos) return render_failure(__LINE__);
+    if (ungetch(27) == ERR || ungetch(KEY_UP) == ERR ||
+        menu.read_key("Settings", "Esc back") != 27 ||
+        menu.selected != 0 || row_text(6).find_first_not_of(' ') != std::string::npos)
+        return render_failure(__LINE__);
+    return row_text(0) == header && row_text(LINES - 1) == footer;
+}
+
 int main() {
-    std::FILE* input = std::tmpfile();
+    std::setlocale(LC_ALL, "");
+    int input_pipe[2];
+    if (pipe(input_pipe) != 0) return 1;
+    std::FILE* input = fdopen(input_pipe[0], "r");
     std::FILE* output = std::tmpfile();
     if (!input || !output) return 1;
     SCREEN* screen = newterm("xterm-256color", output, input);
     if (!screen) return 1;
     palette_init();
-    const bool ok = test_footer() && test_soft_wrap();
+    bool ok = true;
+    const auto run = [&](const char* name, auto test) {
+        if (!test()) {
+            std::cerr << "FAIL: " << name << '\n';
+            ok = false;
+        }
+    };
+    run("bracketed paste protocol", [&] { return test_paste_protocol(input_pipe[1]); });
+    run("footer", test_footer);
+    run("soft wrap", test_soft_wrap);
+    run("unwrapped cursor", test_unwrapped_cursor);
+    run("settings description layout", test_settings_layout);
     endwin();
     delscreen(screen);
     std::fclose(input);
+    close(input_pipe[1]);
     std::fclose(output);
     if (!ok) std::cerr << "FAIL: terminal rendering\n";
     return ok ? 0 : 1;

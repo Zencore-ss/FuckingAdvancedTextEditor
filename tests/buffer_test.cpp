@@ -54,6 +54,51 @@ static bool test_save(const std::filesystem::path& dir) {
     return (mode & (Perms::group_all | Perms::others_all)) == Perms::none;
 }
 
+static bool test_links(const std::filesystem::path& dir) {
+    const auto target = dir / "link-target";
+    const auto symlink = dir / "symlink";
+    const auto hardlink = dir / "hardlink";
+    std::ofstream(target) << "original";
+    std::filesystem::create_symlink(target, symlink);
+    Buffer buf;
+    if (!buf.load(symlink.string())) return false;
+    buf.insert_char('x');
+    if (buf.save() || !buf.modified || !std::filesystem::is_symlink(symlink) ||
+        read_file(target) != "original") return false;
+    std::filesystem::create_hard_link(target, hardlink);
+    if (buf.save(hardlink.string()) || buf.save(target.string()) ||
+        !buf.modified || read_file(target) != "original" ||
+        !std::filesystem::equivalent(target, hardlink)) return false;
+    if (buf.load((dir / "directory").string()) || buf.line() != "xoriginal") return false;
+    return true;
+}
+
+static bool test_line_endings(const std::filesystem::path& dir) {
+    const auto target = dir / "line-endings";
+    for (const std::string original : {"", "a", "a\n", "a\r\n", "\n", "\r\n",
+                                       "a\r\nb\nc\r\n", "a\r", "a\r\n\r\n"}) {
+        std::ofstream(target, std::ios::binary) << original;
+        Buffer buf;
+        if (!buf.load(target.string()) || !buf.save() ||
+            read_file(target) != original) return false;
+    }
+    std::ofstream(target, std::ios::binary) << "a\r\nb\nc";
+    Buffer buf;
+    if (!buf.load(target.string())) return false;
+    buf.move_line_end();
+    buf.push_undo();
+    buf.insert_newline();
+    buf.insert_char('x');
+    if (!buf.save() || read_file(target) != "a\r\nx\r\nb\nc") return false;
+    if (!buf.undo() || !buf.save() || read_file(target) != "a\r\nb\nc") return false;
+    if (!buf.redo() || !buf.save() || read_file(target) != "a\r\nx\r\nb\nc") return false;
+    buf.move_line_start();
+    buf.backspace();
+    if (!buf.save() || read_file(target) != "ax\r\nb\nc") return false;
+    buf.cut_line();
+    return buf.save() && read_file(target) == "b\nc";
+}
+
 static bool test_tools() {
     Buffer buf;
     buf.lines = {"    code \t", "    more", "  "};
@@ -71,16 +116,67 @@ static bool test_tools() {
     return buf.undo() && buf.line() == "  " && buf.cx == 2;
 }
 
+static bool test_utf8_cursor() {
+    Buffer buf;
+    buf.lines = {u8"aé界b", u8"é"};
+    buf.move_right();
+    buf.move_right();
+    if (buf.cx != 3) return false;
+    buf.move_right();
+    if (buf.cx != 6) return false;
+    buf.backspace();
+    if (buf.cx != 3 || buf.line() != u8"aéb") return false;
+    buf.move_left();
+    buf.delete_char();
+    if (buf.cx != 1 || buf.line() != "ab") return false;
+    buf.move_down();
+    return buf.cx == 0 && buf.line() == u8"é";
+}
+
+static bool test_hard_wrap_cursor() {
+    for (int pos : {3, 8, 12}) {
+        Buffer buf;
+        buf.lines = {"01234567 abcdef"};
+        buf.cx = pos;
+        buf.push_undo();
+        buf.hard_wrap(8);
+        if (buf.lines != std::vector<std::string>{"01234567", "abcdef"} ||
+            buf.cy != (pos > 8 ? 1 : 0) ||
+            buf.cx != (pos > 8 ? pos - 9 : pos) ||
+            !buf.undo() || buf.line() != "01234567 abcdef" || buf.cx != pos)
+            return false;
+    }
+    return true;
+}
+
+static bool test_multiline_paste(const std::filesystem::path& dir) {
+    const auto target = dir / "paste";
+    std::ofstream(target, std::ios::binary) << "prefixsuffix\r\nnext";
+    Buffer buf;
+    if (!buf.load(target.string())) return false;
+    buf.cx = 6;
+    const std::string paste = u8"  one\r\n\t two\n    é界\n";
+    buf.insert_text(paste);
+    const auto expected = "prefix" + paste + "suffix\r\nnext";
+    if (buf.cy != 3 || buf.cx != 0 || buf.undo_stack.size() != 1 ||
+        !buf.save() || read_file(target) != expected) return false;
+    if (!buf.undo() || buf.cy != 0 || buf.cx != 6 ||
+        !buf.save() || read_file(target) != "prefixsuffix\r\nnext") return false;
+    if (!buf.redo() || !buf.save() || read_file(target) != expected) return false;
+    buf.insert_text("");
+    return buf.undo_stack.size() == 1;
+}
+
 int main() {
-    if (!test_tools()) {
+    if (!test_tools() || !test_utf8_cursor() || !test_hard_wrap_cursor()) {
         std::cerr << "FAIL: buffer tools, cursor or undo\n";
         return 1;
     }
     char pattern[] = "/tmp/fate-buffer-test-XXXXXX";
     const char* dir = mkdtemp(pattern);
     if (!dir) return 1;
-    const bool ok = test_save(dir);
+    const bool ok = test_save(dir) && test_line_endings(dir) && test_links(dir) && test_multiline_paste(dir);
     std::filesystem::remove_all(dir);
-    if (!ok) std::cerr << "FAIL: atomic save or failed write handling\n";
+    if (!ok) std::cerr << "FAIL: atomic save, line endings or failed write handling\n";
     return ok ? 0 : 1;
 }

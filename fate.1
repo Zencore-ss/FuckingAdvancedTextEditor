@@ -40,8 +40,9 @@ or
 itself (sorted), so quoted patterns like
 .B "*/*"
 work too. Directories among the arguments are skipped. A file that does
-not exist or cannot be read becomes a new empty buffer with that name,
-written on the first save. Every file is loaded fully into memory at
+not exist becomes a new empty buffer with that name,
+written on the first save. Existing unreadable files are skipped with an error.
+Every file is loaded fully into memory at
 startup; opening very large sets of files costs proportional memory.
 .SH BUFFERS
 When more than one file is open, the status bar shows the current buffer
@@ -76,6 +77,10 @@ in the same directory. An existing temporary file blocks the save.
 FATE replaces the destination only after writing and closing the temporary
 file successfully. New files start with owner-only access. When replacing
 a regular file, FATE preserves its read, write and execute permission bits.
+Existing LF and CRLF separators (including mixed endings) and final newlines
+are retained. New line breaks use the first existing separator type, or LF.
+Saves to symbolic links or files with multiple hard links are refused
+to prevent replacing filesystem links. Open a regular, singly linked target.
 .TP
 .B Ctrl-X
 Close the current buffer and move to the next one; on the last buffer it
@@ -130,13 +135,23 @@ Turn on Soft wrap in F2 to continue long lines on additional rows without
 editing the file. Line numbers appear only on the first row of a line.
 Up/Down, j/k, PgUp/PgDn and the mouse wheel move by screen rows.
 Clicks on continuation rows position the cursor on the source line.
-The status bar shows the source line and byte column.
+The status bar shows the source line and byte column. Cursor placement
+uses terminal cells in both wrapping modes. Valid UTF-8 code points are
+kept intact when moving or deleting; combining and clipped wide glyphs
+may appear as placeholders.
 .PP
 Hard wrap works independently. When enabled, it inserts line breaks as
 you type at the last space or tab within
 .IR text_width .
+The cursor moves to the new line only when it was beyond the split.
 Lines without a break point stay long. Hard wrap counts bytes.
 Leave hard wrap off for display-only wrapping.
+.PP
+When the terminal supports bracketed paste, external clipboard text is
+inserted in Insert mode as one undoable operation without automatic
+indentation, tab expansion, or hard wrapping. UTF-8 bytes and LF/CRLF
+separators are preserved; a lone CR becomes the preferred separator.
+Incomplete or larger-than-16-MiB pastes are rejected.
 .SH NORMAL MODE
 Enter with
 .BR Esc .
@@ -345,7 +360,8 @@ apply to anything missing.
 .SH FILES
 .TP
 .I ~/.config/fate/fate.conf
-User configuration, written by Save settings and on normal exit.
+User configuration. Changes apply immediately and are written by Save
+settings or on normal exit. Write failures are reported.
 .TP
 .IR <syntax dir> /*.nanorc
 Syntax definitions copied verbatim from GNU nano (GPL-3.0), loaded via

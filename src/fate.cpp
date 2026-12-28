@@ -4,6 +4,7 @@
 #include "render.h"
 #include "palette.h"
 #include "pages.h"
+#include "paste.h"
 #include <ncurses.h>
 #include <glob.h>
 #include <sys/stat.h>
@@ -102,19 +103,30 @@ static void reload_nanorc(const Config& cfg) {
 }
 
 static bool prompt_line(const std::string& label, std::string& out) {
-    int H, W; getmaxyx(stdscr, H, W);
-    int y = H - 2;
     int p = get_pair(FATE_PEACH, FATE_BASE);
     out.clear();
     while (true) {
+        int H, W; getmaxyx(stdscr, H, W);
+        if (H < 3 || W < 1) return false;
+        const int y = H - 2;
+        const std::string text = label + out;
+        const auto start = text.size() >= static_cast<std::size_t>(W)
+            ? text.size() - static_cast<std::size_t>(W) + 1 : 0;
         attron(COLOR_PAIR(p));
         mvhline(y, 0, ' ', W);
-        mvaddstr(y, 0, (label + out).c_str());
+        mvaddnstr(y, 0, text.c_str() + start, W - 1);
         attroff(COLOR_PAIR(p));
-        move(y, std::min<int>(label.size() + out.size(), W - 1));
+        move(y, static_cast<int>(text.size() - start));
         refresh();
 
         int ch = getch();
+        if (ch == PASTE_BEGIN) {
+            const auto pasted = read_terminal_paste();
+            if (pasted && std::all_of(pasted->begin(), pasted->end(),
+                    [](unsigned char c) { return c >= 32 && c < 127; }))
+                out += *pasted;
+            continue;
+        }
         if (ch == 27 || ch == 3) return false;
         if (ch == '\n' || ch == '\r') return true;
         if (ch == KEY_BACKSPACE || ch == 127 || ch == 8) {
@@ -133,7 +145,12 @@ static bool save_buffer(Buffer& buf, std::string& message) {
     }
     if (!buf.save(name)) {
         const int error = errno;
-        message = std::string("Save failed: ") + std::strerror(error) + " (" + name + ")";
+        if (error == ELOOP)
+            message = "Save refused: symbolic link; open its target explicitly";
+        else if (error == EMLINK)
+            message = "Save refused: file has multiple hard links";
+        else
+            message = std::string("Save failed: ") + std::strerror(error) + " (" + name + ")";
         return false;
     }
     message = "Saved " + buf.filename;
@@ -153,20 +170,7 @@ static void inherit_indent(Buffer& buf, const Config& cfg, int src_line) {
 
 static void hard_wrap_line(Buffer& buf, const Config& cfg) {
     if (!cfg.hard_wrap || cfg.text_width < 8) return;
-    std::string& l = buf.lines[buf.cy];
-    if ((int)l.size() <= cfg.text_width) return;
-    int brk = -1;
-    for (int i = cfg.text_width; i > 0; --i) {
-        if (l[i] == ' ' || l[i] == '\t') { brk = i; break; }
-    }
-    if (brk <= 0) return;
-    int cursor_old = buf.cx;
-    std::string tail = l.substr(brk + 1);
-    l.resize(brk);
-    buf.lines.insert(buf.lines.begin() + buf.cy + 1, tail);
-    buf.cy += 1;
-    buf.cx = cursor_old > brk ? cursor_old - brk - 1 : 0;
-    buf.modified = true;
+    buf.hard_wrap(cfg.text_width);
 }
 
 static std::string run_tool(Buffer& buf, const Config& cfg, TextTool tool) {
@@ -182,6 +186,7 @@ static void tools_menu(Buffer& buf, const Config& cfg, std::string& message) {
 }
 
 static void config_menu(Config& cfg, std::string& message) {
+    PageCursor cursor;
     enum { SoftWrap = 6, TextWidth, SyntaxChoice, Mouse, ReloadSyntax,
            SaveSettings, CloseMenu };
     Menu menu{{
@@ -307,6 +312,8 @@ int main(int argc, char** argv) {
     noecho();
     keypad(stdscr, TRUE);
     set_escdelay(25);
+    // Do not let queued input interrupt terminal updates before cursor placement.
+    typeahead(-1);
     // Decode Alt shortcuts before treating a standalone Esc as Normal mode.
     define_key("\033c", KEY_F(2)); // Alt+C
     define_key("\033t", KEY_F(5)); // Alt+T
@@ -317,6 +324,22 @@ int main(int argc, char** argv) {
     bkgd(COLOR_PAIR(get_pair(FATE_TEXT, FATE_BASE)));
 
     std::vector<Buffer> buffers;
+    std::string open_error;
+    const auto open_initial = [&](const std::string& path) {
+        Buffer b;
+        if (b.load(path)) {
+            buffers.push_back(std::move(b));
+            return;
+        }
+        // An unreadable existing file must never become an empty named buffer.
+        struct stat existing {};
+        if (lstat(path.c_str(), &existing) != 0 && errno == ENOENT) {
+            b.filename = path;
+            buffers.push_back(std::move(b));
+        } else {
+            open_error = "Unable to open " + path;
+        }
+    };
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         struct stat st;
@@ -329,21 +352,18 @@ int main(int argc, char** argv) {
                     std::string p = g.gl_pathv[k];
                     struct stat pst;
                     if (stat(p.c_str(), &pst) == 0 && S_ISDIR(pst.st_mode)) continue;
-                    Buffer b;
-                    if (!b.load(p)) b.filename = p;
-                    buffers.push_back(std::move(b));
+                    open_initial(p);
                 }
                 globfree(&g);
                 continue;
             }
             globfree(&g);
         }
-        Buffer b;
-        if (!b.load(arg)) b.filename = arg;
-        buffers.push_back(std::move(b));
+        open_initial(arg);
     }
     if (buffers.empty()) buffers.push_back(Buffer());
 
+    const bool bracketed_paste = enable_terminal_paste();
     Config cfg = load_config();
     apply_mouse(cfg);
     reload_nanorc(cfg);
@@ -352,6 +372,7 @@ int main(int argc, char** argv) {
     std::string message = "Welcome to FATE  ·  ^S save  ·  ^X exit  ·  Alt+C config  ·  Alt+T tools";
     if (buffers.size() > 1)
         message = std::to_string(buffers.size()) + " files  ·  ^N next  ^P previous  ·  ^X closes one";
+    if (!open_error.empty()) message = open_error;
     std::string prompt;
 
     bool running = true;
@@ -381,6 +402,20 @@ int main(int argc, char** argv) {
 
         int ch = getch();
         if (ch == KEY_RESIZE) continue;
+        if (ch == PASTE_BEGIN) {
+            const auto pasted = read_terminal_paste();
+            if (confirm_discard) {
+                confirm_discard = false;
+                message = "Close cancelled; paste ignored";
+            } else if (!pasted) message = "Incomplete or oversized paste rejected";
+            else if (mode != MODE_INSERT || view.rows.empty())
+                message = "Paste requires visible Insert mode";
+            else {
+                buf.insert_text(*pasted);
+                message = "Pasted clipboard text";
+            }
+            continue;
+        }
         if (confirm_discard) {
             confirm_discard = false;
             if (ch == 24) {
@@ -438,6 +473,11 @@ int main(int argc, char** argv) {
 
         if (ch == 19) {                                        // ^S
             save_buffer(buf, message);
+            continue;
+        }
+
+        if (view.rows.empty()) {
+            message = "Resize terminal to edit";
             continue;
         }
 
@@ -511,11 +551,14 @@ int main(int argc, char** argv) {
             case '0': buf.move_line_start();break;
             case '$': buf.move_line_end();  break;
             case 'G': buf.move_file_end();  break;
-            case 'g': { int c2 = getch(); if (c2 == 'g') buf.move_file_start(); } break;
+            case 'g': { int c2 = getch(); if (c2 == PASTE_BEGIN) ungetch(c2);
+                        else if (c2 == 'g') buf.move_file_start(); } break;
             case 'x': buf.push_undo(); buf.delete_char();    break;
-            case 'd': { int c2 = getch(); if (c2 == 'd') {
+            case 'd': { int c2 = getch(); if (c2 == PASTE_BEGIN) ungetch(c2);
+                        else if (c2 == 'd') {
                             buf.push_undo(); buf.cut_line(); } } break;
-            case 'y': { int c2 = getch(); if (c2 == 'y')
+            case 'y': { int c2 = getch(); if (c2 == PASTE_BEGIN) ungetch(c2);
+                        else if (c2 == 'y')
                             buf.clipboard = buf.line(); } break;
             case 'p': buf.push_undo(); buf.paste_clip();     break;
             case 'u': message = buf.undo() ? "Undo" : "Nothing to undo"; break;
@@ -627,7 +670,9 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (bracketed_paste) disable_terminal_paste();
     endwin();
-    save_config(cfg);
+    if (!save_config(cfg))
+        std::fputs("FATE: could not save settings to account home.\n", stderr);
     return 0;
 }
