@@ -26,6 +26,9 @@ inline std::optional<std::string> read_terminal_paste() {
     constexpr std::string_view end = "\033[201~";
     constexpr std::size_t limit = 16 * 1024 * 1024;
     keypad(stdscr, FALSE);
+    // raw() does not disable ncurses' CR-to-LF input translation.
+    // Preserve CRLF and lone CR bytes until Buffer::insert_text handles them.
+    nonl();
     wtimeout(stdscr, 2000);
     std::string text;
     std::size_t matched = 0;
@@ -51,6 +54,7 @@ inline std::optional<std::string> read_terminal_paste() {
         }
     }
     wtimeout(stdscr, -1);
+    nl(); // Restore the application's normal Enter-key translation.
     keypad(stdscr, TRUE);
     if (!complete || overflow) return std::nullopt;
     return text;

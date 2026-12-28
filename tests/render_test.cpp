@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <unistd.h>
 
 static std::string row_text(int row) {
     std::string text;
@@ -168,14 +169,37 @@ static bool test_unwrapped_cursor() {
     return true;
 }
 
-static bool test_paste_protocol() {
-    // Control bytes inside the paste must remain data, not shortcuts.
-    const std::string data = u8"  one\r\n\t two\n    é界\033[A\030";
-    const std::string framed = data + "\033[201~";
-    for (auto it = framed.rbegin(); it != framed.rend(); ++it)
-        if (ungetch(static_cast<unsigned char>(*it)) == ERR) return render_failure(__LINE__);
+static bool test_paste_protocol(int input_write_fd) {
+    // Exercise ncurses' actual input path, not ungetch(), which bypasses
+    // newline translation. Include both literal escape text and control bytes.
+    raw();
+    noecho();
+    // A pipe cannot enter termios raw mode. Retain eight-bit input as raw()
+    // does on a real TTY, rather than testing the pipe's seven-bit default.
+    if (meta(stdscr, TRUE) == ERR) return render_failure(__LINE__);
+    nl();
+    keypad(stdscr, TRUE);
+    if (define_key("\033[200~", PASTE_BEGIN) == ERR) return render_failure(__LINE__);
+    wtimeout(stdscr, 2000);
+    const std::string data = u8"  one\r\n\t two\n    é界\033[A\030\\n\\r\rfinal";
+    const std::string framed = "\033[200~" + data + "\033[201~\r";
+    if (write(input_write_fd, framed.data(), framed.size()) !=
+        static_cast<ssize_t>(framed.size())) return render_failure(__LINE__);
+    if (getch() != PASTE_BEGIN) return render_failure(__LINE__);
     const auto pasted = read_terminal_paste();
-    return pasted && *pasted == data;
+    wtimeout(stdscr, 2000);
+    const int enter = getch();
+    wtimeout(stdscr, -1);
+    if (!pasted || *pasted != data || enter != '\n') return render_failure(__LINE__);
+
+    Buffer buf;
+    buf.preferred_line_ending = "\r\n";
+    buf.insert_text(*pasted);
+    if (buf.lines != std::vector<std::string>{"  one", "\t two",
+            u8"    é界\033[A\030\\n\\r", "final"} ||
+        buf.line_endings != std::vector<std::string>{"\r\n", "\n", "\r\n"} ||
+        buf.undo_stack.size() != 1) return render_failure(__LINE__);
+    return buf.undo() && buf.lines == std::vector<std::string>{""};
 }
 
 static bool test_settings_layout() {
@@ -208,27 +232,30 @@ static bool test_settings_layout() {
 
 int main() {
     std::setlocale(LC_ALL, "");
-    std::FILE* input = std::tmpfile();
+    int input_pipe[2];
+    if (pipe(input_pipe) != 0) return 1;
+    std::FILE* input = fdopen(input_pipe[0], "r");
     std::FILE* output = std::tmpfile();
     if (!input || !output) return 1;
     SCREEN* screen = newterm("xterm-256color", output, input);
     if (!screen) return 1;
     palette_init();
     bool ok = true;
-    const auto run = [&](const char* name, bool (*test)()) {
+    const auto run = [&](const char* name, auto test) {
         if (!test()) {
             std::cerr << "FAIL: " << name << '\n';
             ok = false;
         }
     };
+    run("bracketed paste protocol", [&] { return test_paste_protocol(input_pipe[1]); });
     run("footer", test_footer);
     run("soft wrap", test_soft_wrap);
     run("unwrapped cursor", test_unwrapped_cursor);
-    run("bracketed paste protocol", test_paste_protocol);
     run("settings description layout", test_settings_layout);
     endwin();
     delscreen(screen);
     std::fclose(input);
+    close(input_pipe[1]);
     std::fclose(output);
     if (!ok) std::cerr << "FAIL: terminal rendering\n";
     return ok ? 0 : 1;
