@@ -31,4 +31,4 @@ else
 fi
 
 echo "==> done: fate installed${PREFIX:+ to $PREFIX}"
-) 2>&1 | tee "$(dirname "$0")/build.log"
+) 2>&1 | tee -a "$(dirname "$0")/build.log"
