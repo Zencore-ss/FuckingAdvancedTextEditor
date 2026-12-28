@@ -80,7 +80,13 @@ void show_help() {
         "  Alt+T / F5      Buffer tools (any mode)",
         "  Alt+C > Soft wrap  Wrap the display without editing the file",
         "  Esc             Clear mark, otherwise enter NORMAL mode",
+        "  Arrows          Move cursor",
+        "  Home/End        Line start/end",
+        "  PgUp/PgDn       Move by page",
+        "  Backspace/Del   Delete one character or join lines",
         "  Ctrl+Home/End   File start/end (both modes)",
+        "  Clipboard paste  Literal text in one undo step (bracketed paste)",
+        "  Paste ignores auto-indent, tab expansion and hard wrap.",
         "",
         "NORMAL mode (after Esc):",
         "  i a A I o O     Enter INSERT mode",
@@ -112,7 +118,7 @@ void show_help() {
         "  :trim           Remove trailing whitespace",
         "  :indent/:unindent  Indent/unindent marked lines or current line",
         "  :config         Settings menu",
-        "  :tools          Choose a tool, Enter then y to apply",
+        "  :tools          Tools: Enter then y to apply edits",
         "  Tools > Mark region  Start or clear the mark (no confirmation)",
         "  :help           This help",
         "",
@@ -123,7 +129,8 @@ void show_help() {
         "  ^X  :q          Close current buffer (quit on the last)",
         "",
         "q or Esc closes help. j/k or Up/Down scroll vertically.",
-        "PgUp/PgDn move by page. Ctrl-C cancels.",
+        "PgUp/PgDn move by page. Home/End jump to top/bottom.",
+        "Ctrl-C closes Help, Settings, Tools, and cancels prompts.",
     };
 
     int top = 0;

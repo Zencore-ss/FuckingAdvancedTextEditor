@@ -211,18 +211,18 @@ static void config_menu(Config& cfg, std::string& message) {
     enum { SoftWrap = 6, TextWidth, SyntaxChoice, Mouse, ReloadSyntax,
            SaveSettings, CloseMenu };
     Menu menu{{
-        {"Tab width", "Number of columns inserted by a Tab when spaces are selected."},
+        {"Tab width", "Spaces per expanded Tab and columns per tab stop. Sets the indent/unindent width."},
         {"Line numbers", "Show or hide the line-number gutter beside the document."},
         {"Auto-indent", "Copy leading whitespace when creating a new line."},
         {"Syntax highlighting", "Enable or disable syntax matching and color highlighting."},
         {"Tab key inserts", "Choose spaces or a literal tab character for the Tab key."},
-        {"Hard wrap", "Split document lines at the configured text width while editing."},
+        {"Hard wrap", "Split at a space or tab at or before the configured byte limit while typing. Does not affect bracketed paste."},
         {"Soft wrap", "Display long lines across rows without inserting line breaks. Hard wrap is independent."},
-        {"Text width", "Column limit for hard wrapping. Soft wrap uses the screen width."},
+        {"Text width", "Byte limit for hard wrapping. Soft wrap uses the screen width."},
         {"Syntax", "Select a loaded syntax definition, or Auto for filename detection."},
         {"Mouse", "Enable or disable mouse reporting and pointer navigation."},
         {"Reload nanorc", "Reload syntax definitions from the application syntax directory."},
-        {"Save settings", "Write the current settings to ~/.config/fate/fate.conf."},
+        {"Save settings", "Settings apply immediately. Write them now to ~/.config/fate/fate.conf; normal exit also saves."},
         {"Close", "Close this menu and return to the editor."},
     }};
     auto& feedback = menu.feedback;

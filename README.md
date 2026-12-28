@@ -110,7 +110,9 @@ Normal mode:
     :entab     Convert indentation to tabs (whole file)
     :detab     Expand all tabs to spaces (whole file)
     :trim      Remove trailing whitespace (whole file)
+    :indent / :unindent  Adjust current or marked lines
     :config  Open settings menu
+    :tools   Open tools menu
     :help    Key-binding cheat sheet
 
 Ctrl-S, `:w`, `:wq` and `:x` prompt for a filename in an unnamed buffer.
@@ -175,11 +177,17 @@ F2 and `:config` keep the most recent action's feedback visible when you
 return to the editor. Select Reload nanorc to refresh syntax definitions
 and see how many loaded.
 
-Select **Tools / Entab**, **Tools / Detab** or **Tools / Trim** and press
-Enter. Press **y** to apply the change to every line of the active buffer.
-Any other key cancels. Return to Normal mode with Esc and press **u** to
-undo. The equivalent colon commands apply without confirmation.
-These actions leave the file on disk untouched until you save.
+### Buffer tools
+
+Open Tools with Alt+T, F5 or `:tools` in Normal mode. Entab, Detab
+and Trim apply to every line of the current buffer, even if a region
+was marked. Indent and Unindent apply to marked lines or the current
+line. Select an editing tool and press Enter, then y to confirm; any
+other key cancels. Mark region starts or clears the mark without
+confirmation. Return to Normal mode with Esc (clear an active mark
+first) and press u to undo. Equivalent editing colon commands apply
+without confirmation. These actions leave the file on disk untouched
+until you save.
 
 ### Long lines
 
@@ -194,13 +202,15 @@ history untouched.
 **Hard wrap** works independently. Leave it off for display-only wrapping.
 After printable ASCII input (including `/`) or Tab, hard wrap checks the
 entire current line. If it exceeds the byte limit, FATE replaces the last
-eligible space or tab at or before the limit with a line break. The cursor stays at the edited location, moving to the new line only
-if it was beyond the split. Each input
-can split the line once. Pasting a line with Ctrl-U or `p` skips this check.
+eligible space or tab at or before the limit with a line break. The cursor
+stays at the edited location, moving to the new line only if it was beyond
+the split. Each input can split the line once. Internal clipboard paste and
+region indentation skip this check.
 
 External clipboard paste in Insert mode uses bracketed paste when the
 terminal supports it. The entire paste is inserted in one undo step;
-Tabs, spacing, UTF-8 bytes and LF/CRLF line endings are preserved. A lone
+tabs, spacing, literal escape text (such as `\n`), UTF-8 bytes and LF/CRLF
+line endings are preserved. A lone
 CR from the terminal is treated as a newline using the file's preferred
 separator. Auto-indent, tab expansion and hard wrap do not run on pasted
 text. Incomplete or larger-than-16-MiB pastes are rejected. Terminals that
@@ -248,9 +258,8 @@ source code is also GPL-3.0, so the entire repository is a single license.
   horizontal scrolling use terminal cells, including tab stops. Combining
   characters and wide glyphs clipped at a viewport boundary use placeholders;
   full grapheme editing is not yet supported.
-- Help and Settings respond to resizing, but text can still clip in very
-  small terminals. Enlarge the terminal or hide the on-screen keyboard.
-  Settings and Help require at least 32 columns by 8 rows.
+- Help, Settings and Tools respond to resizing. All require at least
+  32 columns by 8 rows; enlarge the terminal or hide the on-screen keyboard.
 - Hard wrap counts bytes and leaves lines without a suitable break point long.
 - Search has no replace. Use Ctrl-F or `:/pattern` and repeat with n/N.
 - Files load in full. Undo stores full snapshots and can leave a buffer

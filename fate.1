@@ -14,7 +14,7 @@ word motions, line operations, and
 .B :wq
 style commands.
 .PP
-Syntax highlighting is nanorc-compatible: fate loads the bundled
+Syntax highlighting supports a subset of nanorc directives: fate loads the bundled
 .I .nanorc
 files copied verbatim from GNU nano, remapped onto a cohesive
 Catppuccin Mocha-inspired palette. No external nano installation is
@@ -105,12 +105,18 @@ Cancel the current prompt or close the active dialog (config menu, help
 window). The terminal-level interrupt is disabled while fate runs, so this
 key is handled by the editor itself.
 .TP
-.B F2
-Open the settings menu in either mode. The last action's feedback remains
-visible after closing. Use Reload nanorc to refresh the syntax list.
-The Tools entries run :entab, :detab or :trim on the current buffer.
-Press Enter, then y to apply. Any other key cancels. Press u in Normal
-mode to undo a change.
+.B F2 / Alt+C
+Open the settings menu in either mode. Up/Down select; Left/Right change
+widths or syntax; Enter toggles or applies actions. Settings apply
+immediately. The last action's feedback remains visible after closing.
+Use Reload nanorc to refresh the syntax list.
+.TP
+.B F5 / Alt+T
+Open the Tools menu in either mode. Entab, Detab and Trim apply to the
+entire buffer. Indent and Unindent apply to the current line or marked
+lines. Press Enter, then y to apply a text edit; any other key cancels.
+Mark region starts or clears the mark immediately. Undo with u in Normal
+mode. The :tools command opens the same menu.
 .TP
 .B Esc
 Clear a mark if active; otherwise enter Normal mode.
@@ -308,6 +314,9 @@ Indent or unindent the current line or marked lines; see INDENTATION.
 .B :config
 Open the settings menu.
 .TP
+.B :tools
+Open the Tools menu, also available via Alt+T or F5.
+.TP
 .B :help
 Open the key-binding cheat sheet. Entries wrap when the terminal changes
 size. Use j/k or Up/Down to scroll, PgUp/PgDn for pages, Home/End for
@@ -349,8 +358,8 @@ normal exit. Each line is
 .IB key " " value :
 .TP
 .B tab_width
-Integer from 1 to 16. Number of spaces inserted by Tab and rendered per
-tab character. Default: 4.
+Integer from 1 to 16. Number of spaces inserted by an expanded Tab,
+width of display tab stops, and indentation step. Default: 4.
 .TP
 .B line_numbers
 0 or 1. Show the line-number gutter. Default: 1.
@@ -371,12 +380,12 @@ spaces; when 0, it inserts a literal tab character.
 the buffer. Default: 0.
 .TP
 .B hard_wrap
-0 or 1. When 1, lines are broken at the last space before
+0 or 1. When 1, lines are broken at the last space or tab at or before
 .I text_width
 while typing. Default: 0.
 .TP
 .B text_width
-Integer from 8 to 512. Column limit used by
+Integer from 8 to 512. Byte limit used by
 .BR hard_wrap .
 Default: 80.
 .TP
@@ -400,8 +409,9 @@ on Termux or
 .B /usr/local/share/fate/syntax
 for the default desktop prefix.
 .PP
-Unknown keys and malformed values are ignored; the built-in defaults
-apply to anything missing.
+Unknown keys are ignored; absent settings retain their built-in defaults.
+Numeric widths are clamped to their stated ranges. Boolean values use zero
+for off and nonzero integers for on.
 .SH FILES
 .TP
 .I ~/.config/fate/fate.conf
@@ -427,10 +437,14 @@ ID. Changing HOME does not redirect its settings.
 Should be set to a terminal description with color support, such as
 .IR xterm-256color .
 .SH LIMITATIONS
-Cursor movement is byte-based, so wide CJK characters may cause cursor
-drift. Search has no replace. Very large files are slow. macOS and BSD
-builds have not yet been verified by this project's CI. Mouse wheel
-behavior depends on the terminal's mouse protocol.
+Direct typing and prompts accept printable ASCII; bracketed paste
+preserves UTF-8 bytes. Movement and deletion preserve valid UTF-8 code
+points; full grapheme editing is not implemented. Combining characters
+and wide glyphs clipped at viewport boundaries use placeholders.
+Search has no replace. Hard wrap counts bytes. Files and undo snapshots
+are held in memory. Help, Settings and Tools need at least 32 columns
+by 8 rows. Modified keys and mouse wheel behavior depend on the terminal.
+macOS and BSD builds have not yet been verified by this project's CI.
 .SH EXIT STATUS
 .B fate
 exits 0 after a normal quit.
