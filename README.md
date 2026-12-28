@@ -144,11 +144,25 @@ can extend the region. The mark and clipboard belong to the current buffer.
   or a whole-line clipboard below the current line. Paste never implicitly
   replaces a marked region.
 
-Ordinary typing, Backspace and Delete keep their usual behavior and clear
-the mark; use Alt+Delete to remove the entire marked region.
+Ordinary typing (except Tab with a nonempty region), Backspace and Delete
+keep their usual behavior and clear the mark; use Alt+Delete to remove the entire marked region.
 Cut, copy and delete clear a nonempty mark; copy does not modify the file.
 A cut, delete or paste is one undoable edit. Region clipboard data retains
 its original line separators. Modifier shortcuts require terminal support.
+
+### Indentation
+
+Alt+I indents and Alt+U unindents the current line or all lines touched
+by a marked region in either mode. Tab also indents a nonempty marked
+region. Without a region, Tab retains its normal Insert-mode behavior.
+A region ending at the start of the next line excludes that next line.
+
+Indent adds one level (spaces or a tab according to Tab width and Tab
+key inserts). Unindent removes up to one tab stop of existing leading
+whitespace without deleting other text. The mark remains active and the
+cursor and anchor follow their original text. Indent and unindent are
+also available from Alt+T / F5 Tools and the Normal-mode commands
+`:indent` and `:unindent`. Each changed operation creates one undo step.
 
 ## Configuration
 

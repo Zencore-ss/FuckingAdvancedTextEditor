@@ -67,6 +67,8 @@ std::string shortcut_footer(Mode mode, int width, bool marking) {
         add("Alt+6 Copy");
         add("^K Cut");
         add("Alt+Del Delete");
+        add("Alt+I Indent");
+        add("Alt+U Unindent");
         add("^U Paste");
         return text;
     }

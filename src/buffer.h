@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-enum class TextTool { Entab, Detab, Trim, MarkRegion };
+enum class TextTool { Entab, Detab, Trim, MarkRegion, Indent, Unindent };
 
 struct TextPosition {
     int line, byte;
@@ -65,6 +65,7 @@ struct Buffer {
     bool undo();
     bool redo();
     bool apply_tool(TextTool tool, int tab_width);
+    bool indent_lines(bool remove, int tab_width, bool expand_tab);
 
     void insert_char(int ch);
     void insert_text(const std::string& text);

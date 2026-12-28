@@ -189,6 +189,12 @@ static std::string copy_text(Buffer& buf) {
 
 static std::string run_tool(Buffer& buf, const Config& cfg, TextTool tool) {
     if (tool == TextTool::MarkRegion) return toggle_mark(buf);
+    if (tool == TextTool::Indent || tool == TextTool::Unindent) {
+        const bool remove = tool == TextTool::Unindent;
+        const bool region = buf.marked_region().has_value();
+        if (!buf.indent_lines(remove, cfg.tab_width, cfg.expand_tab)) return "No changes";
+        return std::string(region ? "Region " : "Line ") + (remove ? "unindented" : "indented");
+    }
     if (!buf.apply_tool(tool, cfg.tab_width)) return "No changes";
     if (tool == TextTool::Entab) return "Leading spaces converted to tabs";
     if (tool == TextTool::Detab) return "Tabs converted to spaces";
@@ -502,6 +508,14 @@ int main(int argc, char** argv) {
         if (ch == FATE_CTRL_END) { buf.move_file_end(); continue; }
         if (ch == FATE_MARK) { message = toggle_mark(buf); continue; }
         if (ch == FATE_COPY) { message = copy_text(buf); continue; }
+        if (ch == FATE_INDENT || (ch == '\t' && buf.marked_region())) {
+            message = run_tool(buf, cfg, TextTool::Indent);
+            continue;
+        }
+        if (ch == FATE_UNINDENT) {
+            message = run_tool(buf, cfg, TextTool::Unindent);
+            continue;
+        }
         if (ch == FATE_DELETE_REGION) {
             message = buf.delete_region() ? "Region deleted" : "No marked text";
             continue;
@@ -662,6 +676,8 @@ int main(int argc, char** argv) {
                             message = "Unknown syntax: " + name;
                         }
                     }
+                    else if (cmd == "indent") message = run_tool(buf, cfg, TextTool::Indent);
+                    else if (cmd == "unindent") message = run_tool(buf, cfg, TextTool::Unindent);
                     else if (cmd == "trim") message = run_tool(buf, cfg, TextTool::Trim);
                     else if (cmd == "detab") message = run_tool(buf, cfg, TextTool::Detab);
                     else if (cmd == "entab") message = run_tool(buf, cfg, TextTool::Entab);

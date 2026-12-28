@@ -116,7 +116,7 @@ mode to undo a change.
 Clear a mark if active; otherwise enter Normal mode.
 .TP
 .B Tab
-Insert spaces according to
+Indent a marked region, otherwise insert spaces according to
 .IR tab_width ,
 or a literal tab character when
 .B expand_tab
@@ -150,11 +150,22 @@ Paste region clipboard data at the cursor or line clipboard data below
 the current line. Does not implicitly delete marked text.
 .PP
 Ctrl-K and Ctrl-U work in both modes. Normal mode dd, yy and p also
-work with the region clipboard. Ordinary typing and ordinary
+work with the region clipboard. Ordinary typing (except Tab with a marked region) and ordinary
 Backspace/Delete clear the mark and retain their usual behavior.
 Cut, delete and paste each create one undo step; copying does not edit.
 Region clipboards preserve line separators. Modified keys require
 terminal support.
+.SH INDENTATION
+Alt+I indents and Alt+U unindents the current line or all lines touched
+by a marked region in either mode. Tab also indents a nonempty region;
+without one it retains its normal Insert-mode behavior.
+A selection ending at column zero excludes that line.
+Indent adds one configured tab width of spaces or one literal tab,
+according to expand_tab. Unindent removes up to one tab stop of leading
+whitespace without deleting other text. The mark remains active, and
+cursor and anchor track their original text. Each change creates one
+undo step. Tools (Alt+T or F5) and the :indent and :unindent commands
+provide the same operations.
 .SH LONG LINES
 By default long lines scroll horizontally. Moving the cursor past
 the right edge slides the view with it, and every command that reaches
@@ -290,6 +301,9 @@ remainder with spaces) using
 .IR tab_width .
 Each of the three whitespace commands creates one undo step when it
 changes the buffer. A command with no changes leaves the undo history intact.
+.TP
+.BR :indent " / " :unindent
+Indent or unindent the current line or marked lines; see INDENTATION.
 .TP
 .B :config
 Open the settings menu.

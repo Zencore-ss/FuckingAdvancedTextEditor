@@ -214,8 +214,37 @@ static bool test_regions(const std::filesystem::path& dir) {
     return !buf.has_mark();
 }
 
+static bool test_indentation() {
+    Buffer buf;
+    buf.lines = {u8"  é", "\talpha", "last", ""};
+    buf.line_endings = {"\r\n", "\n", "\r\n"};
+    const auto original = buf.lines;
+    const auto endings = buf.line_endings;
+    // Reverse, partial-line selection ending at column zero: exclude "last".
+    buf.cy = 2; buf.cx = 0;
+    buf.toggle_mark();
+    buf.cy = 0; buf.cx = 2;
+    if (!buf.indent_lines(false, 4, true) ||
+        buf.lines != std::vector<std::string>{u8"      é", "    \talpha", "last", ""} ||
+        buf.line_endings != endings || buf.cx != 6 || !buf.mark ||
+        !(buf.mark.value() == TextPosition{2, 0}) || buf.undo_stack.size() != 1) return false;
+    if (!buf.indent_lines(true, 4, true) || buf.lines != original || buf.cx != 2 ||
+        !buf.has_mark() || buf.undo_stack.size() != 2 || buf.line_endings != endings) return false;
+    if (!buf.undo() || buf.has_mark() || buf.cx != 6 || !buf.redo() || buf.lines != original)
+        return false;
+    buf.cy = 2; buf.cx = 2;
+    if (!buf.indent_lines(false, 4, false) || buf.line() != "\tlast" || buf.cx != 3 ||
+        !buf.indent_lines(true, 4, false) || buf.line() != "last" || buf.cx != 2) return false;
+    const auto count = buf.undo_stack.size();
+    if (buf.indent_lines(true, 4, true) || buf.undo_stack.size() != count) return false;
+    // A mixed indentation prefix must never remove non-whitespace bytes.
+    buf.lines[2] = "  \t  code"; buf.cx = 3;
+    return buf.indent_lines(true, 4, true) && buf.line() == "  code" && buf.cx == 0 &&
+           buf.line_endings == endings;
+}
+
 int main() {
-    if (!test_tools() || !test_utf8_cursor() || !test_hard_wrap_cursor()) {
+    if (!test_tools() || !test_utf8_cursor() || !test_hard_wrap_cursor() || !test_indentation()) {
         std::cerr << "FAIL: buffer tools, cursor or undo\n";
         return 1;
     }

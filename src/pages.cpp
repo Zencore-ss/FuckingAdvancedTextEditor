@@ -72,13 +72,14 @@ void show_help() {
         "  Alt+A           Start or clear marking (both modes)",
         "  Alt+6           Copy marked text or current line",
         "  Alt+Delete      Delete marked text (no change without a region)",
+        "  Alt+I / Alt+U   Indent / unindent marked lines or current line",
+        "  Tab             Indent marked lines; otherwise ordinary Tab",
         "  ^F              Search",
         "  ^G              This help (any mode)",
         "  Alt+C / F2      Settings (any mode)",
         "  Alt+T / F5      Buffer tools (any mode)",
         "  Alt+C > Soft wrap  Wrap the display without editing the file",
         "  Esc             Clear mark, otherwise enter NORMAL mode",
-        "  Tab             Insert spaces or a tab, per settings",
         "  Ctrl+Home/End   File start/end (both modes)",
         "",
         "NORMAL mode (after Esc):",
@@ -109,6 +110,7 @@ void show_help() {
         "  :entab          Convert indentation to tabs",
         "  :detab          Expand every tab to spaces",
         "  :trim           Remove trailing whitespace",
+        "  :indent/:unindent  Indent/unindent marked lines or current line",
         "  :config         Settings menu",
         "  :tools          Choose a tool, Enter then y to apply",
         "  Tools > Mark region  Start or clear the mark (no confirmation)",
@@ -244,8 +246,10 @@ std::optional<TextTool> choose_tool(std::string& message, bool marking) {
         {"Trim", "Remove trailing spaces and tabs from the entire current buffer."},
         {marking ? "Clear mark" : "Mark region",
          "Anchor a region at the cursor, then move to select text. Select again or press Esc to clear."},
+        {"Indent", "Indent marked lines, or the current line, by one configured tab width. Alt+I."},
+        {"Unindent", "Remove up to one tab width of leading whitespace from marked lines or the current line. Alt+U."},
     }};
-    constexpr TextTool tools[] = {TextTool::Entab, TextTool::Detab, TextTool::Trim, TextTool::MarkRegion};
+    constexpr TextTool tools[] = {TextTool::Entab, TextTool::Detab, TextTool::Trim, TextTool::MarkRegion, TextTool::Indent, TextTool::Unindent};
     for (;;) {
         const int ch = menu.read_key(" FATE  /  Tools", " Arrows  Enter select  Esc back");
         if (ch == ERR || close_key(ch)) return std::nullopt;

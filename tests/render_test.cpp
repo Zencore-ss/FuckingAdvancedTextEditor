@@ -207,12 +207,12 @@ static bool test_editing_keys(int input_write_fd) {
     register_editing_keys();
     wtimeout(stdscr, 2000);
     const std::string bytes = "\033[1;5H\033[1;5F\033[7;5~\033[8;5~"
-                              "\033[1;5~\033[4;5~\033a\0336\033[3;3~\033\033[3~";
+                              "\033[1;5~\033[4;5~\033a\0336\033[3;3~\033\033[3~\033i\033u";
     if (write(input_write_fd, bytes.data(), bytes.size()) !=
         static_cast<ssize_t>(bytes.size())) return render_failure(__LINE__);
     for (int expected : {FATE_CTRL_HOME, FATE_CTRL_END, FATE_CTRL_HOME,
                          FATE_CTRL_END, FATE_CTRL_HOME, FATE_CTRL_END, FATE_MARK, FATE_COPY,
-                         FATE_DELETE_REGION, FATE_DELETE_REGION})
+                         FATE_DELETE_REGION, FATE_DELETE_REGION, FATE_INDENT, FATE_UNINDENT})
         if (getch() != expected) return render_failure(__LINE__);
     wtimeout(stdscr, -1);
     Buffer buf;
@@ -266,7 +266,11 @@ static bool test_mark_tool() {
     for (int i = 0; i < 3; ++i)
         if (ungetch(KEY_DOWN) == ERR) return render_failure(__LINE__);
     const auto tool = choose_tool(message, false);
-    return tool == TextTool::MarkRegion;
+    if (tool != TextTool::MarkRegion) return render_failure(__LINE__);
+    if (ungetch('y') == ERR || ungetch('\n') == ERR) return render_failure(__LINE__);
+    for (int i = 0; i < 4; ++i)
+        if (ungetch(KEY_DOWN) == ERR) return render_failure(__LINE__);
+    return choose_tool(message, true) == TextTool::Indent;
 }
 
 static bool test_settings_layout() {

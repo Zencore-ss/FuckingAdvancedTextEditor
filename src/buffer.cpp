@@ -45,7 +45,8 @@ bool Buffer::redo() {
 }
 
 bool Buffer::apply_tool(TextTool tool, int tab_width) {
-    if (tab_width < 1 || tool == TextTool::MarkRegion) return false;
+    if (tab_width < 1 || (tool != TextTool::Entab && tool != TextTool::Detab &&
+                          tool != TextTool::Trim)) return false;
     bool changed = false;
     for (int row = 0; row < num_lines(); ++row) {
         auto& text = lines[row];
@@ -83,6 +84,42 @@ bool Buffer::apply_tool(TextTool tool, int tab_width) {
         changed = true;
         text = std::move(replacement);
         if (row == cy) cx = std::min(new_cx, static_cast<int>(text.size()));
+    }
+    if (changed) modified = true;
+    return changed;
+}
+
+bool Buffer::indent_lines(bool remove, int tab_width, bool expand_tab) {
+    if (tab_width < 1) return false;
+    const auto region = marked_region();
+    const int first = region ? region->first.line : cy;
+    // A region ending at column zero does not include the next line.
+    const int last = region ? region->last.line - (region->last.byte == 0) : cy;
+    const std::string prefix = expand_tab ? std::string(tab_width, ' ') : "\t";
+    bool changed = false;
+    for (int row = first; row <= last; ++row) {
+        auto& text = lines[row];
+        int removed = 0;
+        if (remove) {
+            // Remove at most one tab stop of leading whitespace, never text.
+            while (removed < tab_width && removed < static_cast<int>(text.size())) {
+                const char c = text[removed];
+                if (c != ' ' && c != '\t') break;
+                ++removed;
+                if (c == '\t') break; // It reaches the first tab stop.
+            }
+            if (!removed) continue;
+        }
+        if (!changed) push_undo();
+        changed = true;
+        const auto adjust = [&](int pos) {
+            return remove ? std::max(0, pos - removed)
+                          : pos + static_cast<int>(prefix.size());
+        };
+        if (remove) text.erase(0, removed);
+        else text.insert(0, prefix);
+        if (row == cy) cx = adjust(cx);
+        if (mark && row == mark->line) mark->byte = adjust(mark->byte);
     }
     if (changed) modified = true;
     return changed;
