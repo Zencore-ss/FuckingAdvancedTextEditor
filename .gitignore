@@ -5,3 +5,5 @@ fate
 compile_commands.json
 .cache/
 docs/archive/navi
+
+/build.log

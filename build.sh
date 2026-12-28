@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # build.sh - version, build, and install fate from the current checkout.
 # Assumes the repository is already fresh and up to date: no clone, no pull.
 #
@@ -7,7 +7,9 @@
 # 3. On success, install natively with `make install` (PREFIX, default
 #    /usr/local, is honored from the environment).
 
-set -u
+set -uo pipefail
+
+(
 
 cd "$(dirname "$0")" || exit 1
 
@@ -29,3 +31,4 @@ else
 fi
 
 echo "==> done: fate installed${PREFIX:+ to $PREFIX}"
+) 2>&1 | tee "$(dirname "$0")/build.log"

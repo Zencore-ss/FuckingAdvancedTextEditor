@@ -65,6 +65,8 @@ whole flow in one shot on an up-to-date checkout: it bumps the version with
 SemVer Forge (`svf next --yes`), builds with `make`, and on success installs
 natively with `make install` (honoring `PREFIX`). If `svf` is not on your
 PATH, the version bump is skipped and the script still builds and installs.
+The script uses Bash and `tee` to show output and errors live and overwrite
+`build.log` in the checkout on each run.
 
 Versioning is owned by SemVer Forge - the `VERSION` file is never bumped by
 hand: https://github.com/Zencore-ss/semver-forge
