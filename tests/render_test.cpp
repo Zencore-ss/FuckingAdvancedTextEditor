@@ -207,11 +207,12 @@ static bool test_editing_keys(int input_write_fd) {
     register_editing_keys();
     wtimeout(stdscr, 2000);
     const std::string bytes = "\033[1;5H\033[1;5F\033[7;5~\033[8;5~"
-                              "\033[1;5~\033[4;5~";
+                              "\033[1;5~\033[4;5~\033a\0336\033[3;3~\033\033[3~";
     if (write(input_write_fd, bytes.data(), bytes.size()) !=
         static_cast<ssize_t>(bytes.size())) return render_failure(__LINE__);
     for (int expected : {FATE_CTRL_HOME, FATE_CTRL_END, FATE_CTRL_HOME,
-                         FATE_CTRL_END, FATE_CTRL_HOME, FATE_CTRL_END})
+                         FATE_CTRL_END, FATE_CTRL_HOME, FATE_CTRL_END, FATE_MARK, FATE_COPY,
+                         FATE_DELETE_REGION, FATE_DELETE_REGION})
         if (getch() != expected) return render_failure(__LINE__);
     wtimeout(stdscr, -1);
     Buffer buf;
@@ -220,6 +221,52 @@ static bool test_editing_keys(int input_write_fd) {
     if (buf.cy != 1 || buf.cx != 4) return render_failure(__LINE__);
     buf.move_file_start();
     return buf.cy == 0 && buf.cx == 0;
+}
+
+static bool test_selection_render() {
+    Config cfg;
+    cfg.line_numbers = false;
+    cfg.syntax_on = false;
+    Buffer buf;
+    buf.lines = {"ab\tcd", "ef", ""};
+    if (resizeterm(8, 12) == ERR) return render_failure(__LINE__);
+    buf.cx = 1;
+    buf.toggle_mark();
+    buf.cy = 1; buf.cx = 1;
+    auto view = render_draw(buf, cfg, nullptr, MODE_INSERT, "", "");
+    if (view.cursor_y != 1 || view.cursor_x != 1 || (mvinch(0, 0) & A_REVERSE))
+        return render_failure(__LINE__);
+    for (int col = 1; col <= 6; ++col)
+        if (!(mvinch(0, col) & A_REVERSE)) return render_failure(__LINE__);
+    if (!(mvinch(1, 0) & A_REVERSE) || (mvinch(1, 1) & A_REVERSE))
+        return render_failure(__LINE__);
+    buf.clear_mark();
+    render_draw(buf, cfg, nullptr, MODE_INSERT, "", "");
+    if (mvinch(0, 1) & A_REVERSE) return render_failure(__LINE__);
+
+    // A selected separator at the exact soft-wrap edge has its own cell.
+    cfg.soft_wrap = true;
+    if (resizeterm(8, 4) == ERR) return render_failure(__LINE__);
+    buf.lines = {"abcd", "ef"};
+    buf.move_file_start();
+    buf.move_line_end();
+    buf.toggle_mark();
+    buf.move_right();
+    view = render_draw(buf, cfg, nullptr, MODE_INSERT, "", "");
+    if (view.cursor_y != 2 || view.cursor_x != 0 ||
+        !(mvinch(1, 0) & A_REVERSE) || (mvinch(0, 3) & A_REVERSE))
+        return render_failure(__LINE__);
+    return !buf.modified && buf.undo_stack.empty();
+}
+
+static bool test_mark_tool() {
+    if (resizeterm(12, 50) == ERR) return render_failure(__LINE__);
+    std::string message;
+    if (ungetch('\n') == ERR) return render_failure(__LINE__);
+    for (int i = 0; i < 3; ++i)
+        if (ungetch(KEY_DOWN) == ERR) return render_failure(__LINE__);
+    const auto tool = choose_tool(message, false);
+    return tool == TextTool::MarkRegion;
 }
 
 static bool test_settings_layout() {
@@ -273,6 +320,8 @@ int main() {
     run("soft wrap", test_soft_wrap);
     run("unwrapped cursor", test_unwrapped_cursor);
     run("settings description layout", test_settings_layout);
+    run("marked region rendering", test_selection_render);
+    run("mark region tool", test_mark_tool);
     endwin();
     delscreen(screen);
     std::fclose(input);

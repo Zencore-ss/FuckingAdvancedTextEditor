@@ -67,14 +67,17 @@ void show_help() {
         "INSERT mode (default):",
         "  ^S              Save",
         "  ^X              Close buffer (^X again discards edits)",
-        "  ^K              Cut line",
-        "  ^U              Paste line",
+        "  ^K              Cut marked text or current line",
+        "  ^U              Paste region at cursor or line below",
+        "  Alt+A           Start or clear marking (both modes)",
+        "  Alt+6           Copy marked text or current line",
+        "  Alt+Delete      Delete marked text (no change without a region)",
         "  ^F              Search",
         "  ^G              This help (any mode)",
         "  Alt+C / F2      Settings (any mode)",
         "  Alt+T / F5      Buffer tools (any mode)",
         "  Alt+C > Soft wrap  Wrap the display without editing the file",
-        "  Esc             Enter NORMAL mode",
+        "  Esc             Clear mark, otherwise enter NORMAL mode",
         "  Tab             Insert spaces or a tab, per settings",
         "  Ctrl+Home/End   File start/end (both modes)",
         "",
@@ -85,9 +88,10 @@ void show_help() {
         "  0 $             Line start / end",
         "  gg G            File start / end",
         "  x               Delete character",
-        "  dd              Cut line",
-        "  yy              Copy line",
-        "  p               Paste line",
+        "  dd              Cut marked text or current line",
+        "  yy              Copy marked text or current line",
+        "  p               Paste region or line",
+        "  ^K ^U           Cut / paste (as in Insert mode)",
         "  u               Undo",
         "  ^R              Redo",
         "  ^S ^X ^F        Save / Exit / Search (work here too)",
@@ -107,6 +111,7 @@ void show_help() {
         "  :trim           Remove trailing whitespace",
         "  :config         Settings menu",
         "  :tools          Choose a tool, Enter then y to apply",
+        "  Tools > Mark region  Start or clear the mark (no confirmation)",
         "  :help           This help",
         "",
         "Buffers (fate file1 file2 ...):",
@@ -231,19 +236,22 @@ int Menu::read_key(const char* title, const char* hints, bool confirming) {
     }
 }
 
-std::optional<TextTool> choose_tool(std::string& message) {
+std::optional<TextTool> choose_tool(std::string& message, bool marking) {
     PageCursor cursor;
     Menu menu{{
         {"Entab", "Convert indentation to tabs in the entire current buffer."},
         {"Detab", "Expand every tab to spaces in the entire current buffer."},
         {"Trim", "Remove trailing spaces and tabs from the entire current buffer."},
+        {marking ? "Clear mark" : "Mark region",
+         "Anchor a region at the cursor, then move to select text. Select again or press Esc to clear."},
     }};
-    constexpr TextTool tools[] = {TextTool::Entab, TextTool::Detab, TextTool::Trim};
+    constexpr TextTool tools[] = {TextTool::Entab, TextTool::Detab, TextTool::Trim, TextTool::MarkRegion};
     for (;;) {
         const int ch = menu.read_key(" FATE  /  Tools", " Arrows  Enter select  Esc back");
         if (ch == ERR || close_key(ch)) return std::nullopt;
         if (ch != '\n' && ch != KEY_ENTER && ch != '\r') continue;
 
+        if (tools[menu.selected] == TextTool::MarkRegion) return TextTool::MarkRegion;
         menu.feedback.clear();
         const int answer = menu.read_key(" FATE  /  Tools", " Apply? y yes  other key cancel", true);
         if (answer == 'y' || answer == 'Y') return tools[menu.selected];

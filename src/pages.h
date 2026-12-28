@@ -33,4 +33,4 @@ struct Menu {
 };
 
 void show_help();
-std::optional<TextTool> choose_tool(std::string& message);
+std::optional<TextTool> choose_tool(std::string& message, bool marking);

@@ -25,6 +25,7 @@ bool Buffer::undo() {
     cy = s.cy;
     cx = s.cx;
     undo_stack.pop_back();
+    clear_mark();
     modified = true;
     return true;
 }
@@ -38,12 +39,13 @@ bool Buffer::redo() {
     cy = s.cy;
     cx = s.cx;
     redo_stack.pop_back();
+    clear_mark();
     modified = true;
     return true;
 }
 
 bool Buffer::apply_tool(TextTool tool, int tab_width) {
-    if (tab_width < 1) return false;
+    if (tab_width < 1 || tool == TextTool::MarkRegion) return false;
     bool changed = false;
     for (int row = 0; row < num_lines(); ++row) {
         auto& text = lines[row];
@@ -77,7 +79,7 @@ bool Buffer::apply_tool(TextTool tool, int tab_width) {
         }
         if (replacement == text) continue;
         // Take exactly one snapshot, immediately before the first actual edit.
-        if (!changed) push_undo();
+        if (!changed) { push_undo(); clear_mark(); }
         changed = true;
         text = std::move(replacement);
         if (row == cy) cx = std::min(new_cx, static_cast<int>(text.size()));
@@ -114,6 +116,7 @@ bool Buffer::load(const std::string& path) {
     line_endings = std::move(endings);
     filename = path;
     cy = cx = top = wrap_offset = left = 0;
+    clear_mark();
     modified = false;
     undo_stack.clear();
     redo_stack.clear();
@@ -185,6 +188,7 @@ bool Buffer::save(const std::string& path) {
 }
 
 void Buffer::insert_char(int ch) {
+    clear_mark();
     if (ch == '\n' || ch == '\r') { insert_newline(); return; }
     std::string& l = line();
     if (cx > (int)l.size()) cx = l.size();
@@ -212,19 +216,26 @@ void Buffer::insert_text(const std::string& text) {
         }
     }
 
+    insert_fragment(parts, endings);
+}
+
+void Buffer::insert_fragment(const std::vector<std::string>& parts,
+                             const std::vector<std::string>& endings) {
+    if (parts.empty() || (parts.size() == 1 && parts.front().empty())) return;
     push_undo();
+    clear_mark();
     normalize_line_endings();
     const auto pos = text_boundary(line(), cx);
     if (parts.size() == 1) {
-        line().insert(pos, text);
-        cx = static_cast<int>(pos + text.size());
+        line().insert(pos, parts.front());
+        cx = static_cast<int>(pos + parts.front().size());
     } else {
         const auto suffix = line().substr(pos);
         const int last_size = static_cast<int>(parts.back().size());
         line().resize(pos);
         line() += parts.front();
-        parts.back() += suffix;
         lines.insert(lines.begin() + cy + 1, parts.begin() + 1, parts.end());
+        lines[cy + static_cast<int>(parts.size()) - 1] += suffix;
         line_endings.insert(line_endings.begin() + cy, endings.begin(), endings.end());
         cy += static_cast<int>(parts.size()) - 1;
         cx = last_size;
@@ -233,6 +244,7 @@ void Buffer::insert_text(const std::string& text) {
 }
 
 void Buffer::insert_newline() {
+    clear_mark();
     normalize_line_endings();
     std::string& l = line();
     if (cx > (int)l.size()) cx = l.size();
@@ -254,6 +266,7 @@ void Buffer::hard_wrap(int width) {
         if (l[i] == ' ' || l[i] == '\t') { brk = i; break; }
     }
     if (brk <= 0) return;
+    clear_mark();
     int cursor_old = cx;
     std::string tail = l.substr(brk + 1);
     l.resize(brk);
@@ -268,6 +281,7 @@ void Buffer::hard_wrap(int width) {
 }
 
 void Buffer::backspace() {
+    clear_mark();
     if (cx > 0) {
         const auto previous = text_previous(line(), cx);
         line().erase(previous, cx - previous);
@@ -285,6 +299,7 @@ void Buffer::backspace() {
 }
 
 void Buffer::delete_char() {
+    clear_mark();
     std::string& l = line();
     if (cx < (int)l.size()) {
         l.erase(cx, text_unit_size(l, cx));
@@ -298,13 +313,87 @@ void Buffer::delete_char() {
     }
 }
 
-void Buffer::cut_line() {
-    clipboard = lines[cy];
+bool Buffer::toggle_mark() {
+    if (mark) { clear_mark(); return false; }
+    cx = static_cast<int>(text_boundary(line(), cx));
+    mark = TextPosition{cy, cx};
+    return true;
+}
+
+std::optional<TextRegion> Buffer::marked_region() const {
+    if (!mark) return std::nullopt;
+    const TextPosition cursor{cy, static_cast<int>(text_boundary(lines[cy], cx))};
+    if (cursor == *mark) return std::nullopt;
+    return cursor < *mark ? TextRegion{cursor, *mark} : TextRegion{*mark, cursor};
+}
+
+Buffer::Clipboard Buffer::capture_region(const TextRegion& region) const {
+    Clipboard clip;
+    const auto [first, last] = region;
+    if (first.line == last.line) {
+        clip.lines.push_back(lines[first.line].substr(first.byte, last.byte - first.byte));
+        return clip;
+    }
+    clip.lines.push_back(lines[first.line].substr(first.byte));
+    for (int row = first.line; row < last.line; ++row) {
+        clip.endings.push_back(static_cast<std::size_t>(row) < line_endings.size()
+                               ? line_endings[row] : preferred_line_ending);
+        clip.lines.push_back(row + 1 == last.line ? lines[last.line].substr(0, last.byte)
+                                                : lines[row + 1]);
+    }
+    return clip;
+}
+
+bool Buffer::copy_region() {
+    const auto region = marked_region();
+    if (!region) return false;
+    clipboard = capture_region(*region);
+    clear_mark();
+    return true;
+}
+
+bool Buffer::cut_region() {
+    const auto region = marked_region();
+    if (!region) return false;
+    clipboard = capture_region(*region);
+    return delete_region();
+}
+
+bool Buffer::delete_region() {
+    const auto region = marked_region();
+    if (!region) return false;
+    const auto [first, last] = *region;
+    push_undo();
+    clear_mark();
+    if (first.line == last.line) {
+        lines[first.line].erase(first.byte, last.byte - first.byte);
+    } else {
+        normalize_line_endings();
+        lines[first.line].resize(first.byte);
+        lines[first.line] += lines[last.line].substr(last.byte);
+        lines.erase(lines.begin() + first.line + 1, lines.begin() + last.line + 1);
+        line_endings.erase(line_endings.begin() + first.line, line_endings.begin() + last.line);
+    }
+    cy = first.line;
+    cx = first.byte;
+    modified = true;
+    return true;
+}
+
+void Buffer::copy_line() {
+    clipboard = Clipboard{true, {line()}, {}};
+    clear_mark();
+}
+
+bool Buffer::cut_line() {
+    copy_line();
+    if (lines.size() == 1 && line().empty()) return false;
+    push_undo();
     if (lines.size() == 1) {
         lines[0].clear();
         cx = 0;
         modified = true;
-        return;
+        return true;
     }
     normalize_line_endings();
     line_endings.erase(line_endings.begin() + std::min(cy, num_lines() - 2));
@@ -312,16 +401,24 @@ void Buffer::cut_line() {
     if (cy >= (int)lines.size()) cy = lines.size() - 1;
     cx = 0;
     modified = true;
+    return true;
 }
 
-void Buffer::paste_clip() {
-    if (clipboard.empty()) return;
+bool Buffer::paste_clip() {
+    if (clipboard.lines.empty()) return false;
+    if (!clipboard.linewise) {
+        insert_fragment(clipboard.lines, clipboard.endings);
+        return true;
+    }
+    push_undo();
+    clear_mark();
     normalize_line_endings();
     line_endings.insert(line_endings.begin() + cy, preferred_line_ending);
-    lines.insert(lines.begin() + cy + 1, clipboard);
+    lines.insert(lines.begin() + cy + 1, clipboard.lines.front());
     cy++;
     cx = 0;
     modified = true;
+    return true;
 }
 
 void Buffer::move_up() {

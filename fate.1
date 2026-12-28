@@ -89,10 +89,10 @@ exits. If the buffer has unsaved changes, a second
 closes it without saving.
 .TP
 .B Ctrl-K
-Cut the current line into the clipboard.
+Cut marked text, or the current line if no mark is active. See MARKING.
 .TP
 .B Ctrl-U
-Paste the clipboard below the current line.
+Paste a region at the cursor, or a whole-line clipboard below the current line.
 .TP
 .B Ctrl-F
 Search forward for a string (wraps around the end of the file).
@@ -113,7 +113,7 @@ Press Enter, then y to apply. Any other key cancels. Press u in Normal
 mode to undo a change.
 .TP
 .B Esc
-Enter Normal mode.
+Clear a mark if active; otherwise enter Normal mode.
 .TP
 .B Tab
 Insert spaces according to
@@ -128,6 +128,33 @@ Standard cursor and editing behavior.
 .B Ctrl-Home / Ctrl-End
 Jump to the start or end of the document in either mode when the terminal
 reports the modified keys.
+.SH MARKING
+Mark text in either mode with Alt+A or the Mark region entry in Tools
+(Alt+T or F5). Move the cursor with the normal movement keys or arrows,
+Home, End and Ctrl-Home/End to select text between the anchor and cursor,
+including crossed line separators. The marked text is highlighted.
+Alt+A again or Esc clears the mark. Mark and clipboard are per buffer.
+.TP
+.B Alt+6
+Copy marked text, or the current line without a mark.
+.TP
+.B Ctrl-K
+Cut marked text, or cut the current line without a mark.
+.TP
+.B Alt+Delete
+Delete only the marked region without changing the clipboard. No effect if
+there is no nonempty selection.
+.TP
+.B Ctrl-U
+Paste region clipboard data at the cursor or line clipboard data below
+the current line. Does not implicitly delete marked text.
+.PP
+Ctrl-K and Ctrl-U work in both modes. Normal mode dd, yy and p also
+work with the region clipboard. Ordinary typing and ordinary
+Backspace/Delete clear the mark and retain their usual behavior.
+Cut, delete and paste each create one undo step; copying does not edit.
+Region clipboards preserve line separators. Modified keys require
+terminal support.
 .SH LONG LINES
 By default long lines scroll horizontally. Moving the cursor past
 the right edge slides the view with it, and every command that reaches
@@ -191,13 +218,13 @@ Move to file start, file end.
 Delete the character under the cursor.
 .TP
 .B dd
-Cut the current line.
+Cut marked text or the current line.
 .TP
 .B yy
-Copy (yank) the current line into the clipboard.
+Copy marked text or the current line into the clipboard.
 .TP
 .B p
-Paste the clipboard below the current line.
+Paste a region at the cursor, or a whole-line clipboard below the current line.
 .TP
 .B u
 Undo. Full-snapshot history, capped at 1000 changes.

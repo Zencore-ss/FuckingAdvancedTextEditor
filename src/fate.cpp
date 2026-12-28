@@ -174,7 +174,21 @@ static void hard_wrap_line(Buffer& buf, const Config& cfg) {
     buf.hard_wrap(cfg.text_width);
 }
 
+static std::string toggle_mark(Buffer& buf) {
+    return buf.toggle_mark() ? "Mark set; move cursor to select text" : "Mark cleared";
+}
+static std::string cut_text(Buffer& buf) {
+    if (buf.has_mark()) return buf.cut_region() ? "Region cut" : "No marked text";
+    return buf.cut_line() ? "Line cut" : "Nothing to cut";
+}
+static std::string copy_text(Buffer& buf) {
+    if (buf.has_mark()) return buf.copy_region() ? "Region copied" : "No marked text";
+    buf.copy_line();
+    return "Line copied";
+}
+
 static std::string run_tool(Buffer& buf, const Config& cfg, TextTool tool) {
+    if (tool == TextTool::MarkRegion) return toggle_mark(buf);
     if (!buf.apply_tool(tool, cfg.tab_width)) return "No changes";
     if (tool == TextTool::Entab) return "Leading spaces converted to tabs";
     if (tool == TextTool::Detab) return "Tabs converted to spaces";
@@ -182,7 +196,7 @@ static std::string run_tool(Buffer& buf, const Config& cfg, TextTool tool) {
 }
 
 static void tools_menu(Buffer& buf, const Config& cfg, std::string& message) {
-    if (auto tool = choose_tool(message))
+    if (auto tool = choose_tool(message, buf.has_mark()))
         message = run_tool(buf, cfg, *tool);
 }
 
@@ -469,6 +483,7 @@ int main(int argc, char** argv) {
         }
 
         if (ch == 27) {
+            if (buf.has_mark()) { buf.clear_mark(); message = "Mark cleared"; continue; }
             if (mode == MODE_INSERT) { mode = MODE_NORMAL; message = "-- NORMAL --"; }
             continue;
         }
@@ -485,10 +500,17 @@ int main(int argc, char** argv) {
 
         if (ch == FATE_CTRL_HOME) { buf.move_file_start(); continue; }
         if (ch == FATE_CTRL_END) { buf.move_file_end(); continue; }
+        if (ch == FATE_MARK) { message = toggle_mark(buf); continue; }
+        if (ch == FATE_COPY) { message = copy_text(buf); continue; }
+        if (ch == FATE_DELETE_REGION) {
+            message = buf.delete_region() ? "Region deleted" : "No marked text";
+            continue;
+        }
+        if (ch == 11) { message = cut_text(buf); continue; }          // ^K
+        if (ch == 21) { message = buf.paste_clip() ? "Pasted" : "Clipboard empty"; continue; } // ^U
+        // A marked region is never implicitly replaced or deleted by typing.
 
         if (mode == MODE_INSERT) {
-            if (ch == 11) { buf.push_undo(); buf.cut_line();   message = "Line cut";   continue; }
-            if (ch == 21) { buf.push_undo(); buf.paste_clip(); message = "Pasted";     continue; }
             if (ch == 6)  {                                    // ^F
                 std::string q;
                 if (prompt_line("Search: ", q) && !q.empty()) {
@@ -526,6 +548,16 @@ int main(int argc, char** argv) {
             }
         }
         else if (mode == MODE_NORMAL) {
+            if (buf.has_mark()) {
+                if (ch == KEY_UP) { view.move_vertical(buf, cfg, -1); continue; }
+                if (ch == KEY_DOWN) { view.move_vertical(buf, cfg, 1); continue; }
+                if (ch == KEY_LEFT) { buf.move_left(); continue; }
+                if (ch == KEY_RIGHT) { buf.move_right(); continue; }
+                if (ch == KEY_HOME) { buf.move_line_start(); continue; }
+                if (ch == KEY_END) { buf.move_line_end(); continue; }
+                if (ch == KEY_PPAGE) { view.move_vertical(buf, cfg, -edit_h); continue; }
+                if (ch == KEY_NPAGE) { view.move_vertical(buf, cfg, edit_h); continue; }
+            }
             switch (ch) {
             case 6: {
                 std::string q;
@@ -556,16 +588,16 @@ int main(int argc, char** argv) {
             case '0': buf.move_line_start();break;
             case '$': buf.move_line_end();  break;
             case 'G': buf.move_file_end();  break;
-            case 'g': { int c2 = getch(); if (c2 == PASTE_BEGIN) ungetch(c2);
+            case 'g': { int c2 = getch(); if (c2 == PASTE_BEGIN || c2 >= FATE_CTRL_HOME) ungetch(c2);
                         else if (c2 == 'g') buf.move_file_start(); } break;
             case 'x': buf.push_undo(); buf.delete_char();    break;
-            case 'd': { int c2 = getch(); if (c2 == PASTE_BEGIN) ungetch(c2);
+            case 'd': { int c2 = getch(); if (c2 == PASTE_BEGIN || c2 >= FATE_CTRL_HOME) ungetch(c2);
                         else if (c2 == 'd') {
-                            buf.push_undo(); buf.cut_line(); } } break;
-            case 'y': { int c2 = getch(); if (c2 == PASTE_BEGIN) ungetch(c2);
+                            message = cut_text(buf); } } break;
+            case 'y': { int c2 = getch(); if (c2 == PASTE_BEGIN || c2 >= FATE_CTRL_HOME) ungetch(c2);
                         else if (c2 == 'y')
-                            buf.clipboard = buf.line(); } break;
-            case 'p': buf.push_undo(); buf.paste_clip();     break;
+                            message = copy_text(buf); } break;
+            case 'p': message = buf.paste_clip() ? "Pasted" : "Clipboard empty"; break;
             case 'u': message = buf.undo() ? "Undo" : "Nothing to undo"; break;
             case 18:  message = buf.redo() ? "Redo" : "Nothing to redo"; break;
             case 'n': if (g_last_search.empty()) message = "No previous search";

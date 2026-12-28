@@ -88,7 +88,7 @@ and Ctrl-End jump to the beginning and end of the document in either mode
 when the terminal reports the modified keys.
 
 Insert mode:
-    ^S   Save          ^X   Exit          ^K   Cut line
+    ^S   Save          ^X   Exit          ^K   Cut text/line
     ^U   Paste         ^F   Find          F2   Config
     ^G   Help (any mode)
     Esc  Enter Normal
@@ -98,7 +98,7 @@ Normal mode:
     I    Insert at BOL o    Open below    O    Open above
     h j k l  Move      w b    Word jumps  0 $  Line ends
     gg   File start    G    File end      x    Delete char
-    dd   Cut line      yy   Copy line     p    Paste
+    dd   Cut text/line yy   Copy text/line p   Paste
     u    Undo          ^R   Redo
     ^S   Save          ^X   Exit          ^F   Find
     n    Next match    N    Previous match
@@ -126,6 +126,29 @@ explicitly. Existing unreadable files are not opened as empty named buffers.
 
 For unsaved edits, Ctrl-X displays a warning. Press Ctrl-X again to
 discard, Ctrl-S to save and keep editing, or Esc to cancel.
+
+### Marking and clipboard
+
+In either mode, press Alt+A (or choose **Mark region** in Alt+T / F5
+Tools), then move the cursor to highlight text. The selection is the
+text between the anchor and cursor, including any crossed line separators.
+Use Alt+A again or Esc to clear the mark. Ctrl-Home/End and the arrow keys
+can extend the region. The mark and clipboard belong to the current buffer.
+
+- Alt+6 copies marked text, or the current line without a mark.
+- Ctrl-K cuts marked text or the current line; Normal mode dd does the same.
+- Normal mode yy copies marked text or the current line.
+- Alt+Delete deletes only marked text without changing the clipboard.
+  With no nonempty region, it does nothing.
+- Ctrl-U or Normal mode p pastes a marked-region clipboard at the cursor,
+  or a whole-line clipboard below the current line. Paste never implicitly
+  replaces a marked region.
+
+Ordinary typing, Backspace and Delete keep their usual behavior and clear
+the mark; use Alt+Delete to remove the entire marked region.
+Cut, copy and delete clear a nonempty mark; copy does not modify the file.
+A cut, delete or paste is one undoable edit. Region clipboard data retains
+its original line separators. Modifier shortcuts require terminal support.
 
 ## Configuration
 

@@ -167,6 +167,53 @@ static bool test_multiline_paste(const std::filesystem::path& dir) {
     return buf.undo_stack.size() == 1;
 }
 
+static bool test_regions(const std::filesystem::path& dir) {
+    const auto target = dir / "region";
+    const std::string original = u8"aaé\r\nmiddle\rraw\nzz界\n";
+    std::ofstream(target, std::ios::binary) << original;
+    Buffer buf;
+    if (!buf.load(target.string())) return false;
+    // Reverse a region spanning UTF-8, mixed separators, and a literal CR.
+    buf.cy = 2; buf.cx = 2;
+    if (!buf.toggle_mark() || buf.copy_region() || buf.cut_region() || buf.delete_region() ||
+        buf.modified || !buf.undo_stack.empty()) return false;
+    buf.cy = 0; buf.cx = 2;
+    const auto region = buf.marked_region();
+    if (!region || !(region->first == TextPosition{0, 2}) ||
+        !(region->last == TextPosition{2, 2}) || !buf.copy_region() ||
+        buf.has_mark() || buf.modified || !buf.undo_stack.empty()) return false;
+    if (buf.clipboard.lines != std::vector<std::string>{u8"é", "middle\rraw", "zz"} ||
+        buf.clipboard.endings != std::vector<std::string>{"\r\n", "\n"}) return false;
+    buf.toggle_mark();
+    buf.cy = 2; buf.cx = 2;
+    if (!buf.cut_region() || buf.has_mark() || buf.undo_stack.size() != 1 ||
+        buf.cy != 0 || buf.cx != 2 || !buf.save() || read_file(target) != u8"aa界\n") return false;
+    if (!buf.paste_clip() || buf.undo_stack.size() != 2 || !buf.save() ||
+        read_file(target) != original || buf.cy != 2 || buf.cx != 2) return false;
+    if (!buf.undo() || !buf.save() || read_file(target) != u8"aa界\n" ||
+        !buf.redo() || !buf.save() || read_file(target) != original) return false;
+
+    // Delete without changing the clipboard; selected final newline is data.
+    const auto clip = buf.clipboard.lines;
+    buf.move_file_start();
+    buf.toggle_mark();
+    buf.move_file_end();
+    if (!buf.delete_region() || buf.lines != std::vector<std::string>{""} ||
+        !buf.line_endings.empty() || buf.clipboard.lines != clip ||
+        !buf.undo() || !buf.save() || read_file(target) != original) return false;
+
+    // Preserve linewise semantics, including an empty copied line.
+    buf.move_file_end();
+    buf.copy_line();
+    if (!buf.paste_clip() || !buf.clipboard.linewise ||
+        !buf.save() || read_file(target) != original + "\r\n") return false;
+    buf.move_file_start();
+    buf.toggle_mark();
+    buf.move_right();
+    buf.insert_char('q');
+    return !buf.has_mark();
+}
+
 int main() {
     if (!test_tools() || !test_utf8_cursor() || !test_hard_wrap_cursor()) {
         std::cerr << "FAIL: buffer tools, cursor or undo\n";
@@ -175,7 +222,7 @@ int main() {
     char pattern[] = "/tmp/fate-buffer-test-XXXXXX";
     const char* dir = mkdtemp(pattern);
     if (!dir) return 1;
-    const bool ok = test_save(dir) && test_line_endings(dir) && test_links(dir) && test_multiline_paste(dir);
+    const bool ok = test_save(dir) && test_line_endings(dir) && test_links(dir) && test_multiline_paste(dir) && test_regions(dir);
     std::filesystem::remove_all(dir);
     if (!ok) std::cerr << "FAIL: atomic save, line endings or failed write handling\n";
     return ok ? 0 : 1;
