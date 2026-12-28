@@ -8,10 +8,11 @@
 #    /usr/local, is honored from the environment).
 
 set -uo pipefail
+build_dir=$(dirname "$0") || exit 1
 
 (
 
-cd "$(dirname "$0")" || exit 1
+cd "$build_dir" || exit 1
 
 if command -v svf >/dev/null 2>&1; then
     echo "==> svf next --yes"
@@ -31,4 +32,4 @@ else
 fi
 
 echo "==> done: fate installed${PREFIX:+ to $PREFIX}"
-) 2>&1 | tee -a "$(dirname "$0")/build.log"
+) 2>&1 | tee -a "$build_dir/build.log"
