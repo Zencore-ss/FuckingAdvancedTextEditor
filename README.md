@@ -75,7 +75,8 @@ under `PREFIX` (default `/usr/local`), and `--termux` builds a native
 `.deb` without installing it. `--package` selects the native packaging
 backend (currently Termux only). Each action asks for confirmation unless
 `--yes` is supplied. Non-interactive builds require an explicit action
-and `--yes`.
+and `--yes`. Approved build output and errors are streamed live and appended
+to `build.log` using Bash and `tee`; a failed build returns a nonzero exit status.
 
 Termux packaging requires `termux-create-package` 0.12.0 or later
 and `dpkg` in addition to the normal build dependencies. The manifest

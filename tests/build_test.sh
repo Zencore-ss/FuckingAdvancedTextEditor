@@ -18,6 +18,7 @@ cat > "$work/bin/make" <<'EOF'
 #!/bin/sh
 set -eu
 printf 'make %s\n' "$*" >> "$LOG"
+[ "${FAIL_MAKE:-0}" -eq 0 ] || exit 7
 prefix=
 stage=
 for arg do
@@ -67,24 +68,29 @@ chmod +x "$work/bin/"*
 cd "$work/checkout"
 export PREFIX=/usr/local
 
-sh build.sh --help >/dev/null
-if sh build.sh --unknown >/dev/null 2>&1; then exit 1; fi
-if sh build.sh --build --install --yes >/dev/null 2>&1; then exit 1; fi
-if sh build.sh --build </dev/null >/dev/null 2>&1; then exit 1; fi
-if sh build.sh --termux --yes >/dev/null 2>&1; then exit 1; fi
+bash build.sh --help >/dev/null
+if bash build.sh --unknown >/dev/null 2>&1; then exit 1; fi
+if bash build.sh --build --install --yes >/dev/null 2>&1; then exit 1; fi
+if bash build.sh --build </dev/null >/dev/null 2>&1; then exit 1; fi
+if bash build.sh --termux --yes >/dev/null 2>&1; then exit 1; fi
 test ! -e "$LOG"
+test ! -e build.log
 
-sh build.sh --build --yes
+bash build.sh --build --yes
 grep -Fx 'make -B PREFIX=/usr/local fate' "$LOG"
-sh build.sh --install --yes
+grep -Fx '==> done' build.log
+prior_size=$(wc -c < build.log)
+bash build.sh --install --yes
 grep -Fx 'make PREFIX=/usr/local install' "$LOG"
+test "$(wc -c < build.log)" -gt "$prior_size"
+if FAIL_MAKE=1 bash build.sh --build --yes >/dev/null 2>&1; then exit 1; fi
 
 export PREFIX=/data/data/com.termux/files/usr
-sh build.sh --package --yes
+bash build.sh --package --yes
 test -f "fate_$(cat VERSION)_aarch64.deb"
 test ! -d "$(cat "$LOG.stage")"
 if grep -q '^svf ' "$LOG"; then exit 1; fi
 
-sh build.sh --build --bump-version --yes
+bash build.sh --build --bump-version --yes
 grep -Fx 'svf next --yes' "$LOG"
 echo "build dispatcher tests passed"

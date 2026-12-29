@@ -1,6 +1,6 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # Build, install, or package FATE from the current checkout (no clone or pull).
-set -eu
+set -euo pipefail
 
 usage() {
     cat <<'EOF'
@@ -96,40 +96,44 @@ if [ "$yes" -ne 1 ]; then
     case "$answer" in y|Y|yes|YES) ;; *) echo "Cancelled."; exit 0 ;; esac
 fi
 
-if [ "$bump" -eq 1 ]; then
-    svf next --yes
-fi
+# Keep the approved build output visible and append it to the checkout log.
+run_build() {
+    if [ "$bump" -eq 1 ]; then
+        svf next --yes
+    fi
 
-case "$action" in
-    --build)
-        make -B PREFIX="$prefix" fate
-        ;;
-    --install)
-        make PREFIX="$prefix" install
-        ;;
-    --termux)
-        version=$(cat VERSION)
-        case "$version" in
-            ''|*[!a-zA-Z0-9.+~:-]*) fail "Invalid package version in VERSION." ;;
-        esac
+    case "$action" in
+        --build)
+            make -B PREFIX="$prefix" fate
+            ;;
+        --install)
+            make PREFIX="$prefix" install
+            ;;
+        --termux)
+            version=$(cat VERSION)
+            case "$version" in
+                ''|*[!a-zA-Z0-9.+~:-]*) fail "Invalid package version in VERSION." ;;
+            esac
 
-        # Stage exactly the normal installation layout without writing to PREFIX.
-        stage=$(mktemp -d "${TMPDIR:-$prefix/tmp}/fate-package.XXXXXX")
-        trap 'rm -rf -- "$stage"' 0
-        trap 'exit 1' HUP INT TERM
-        make PREFIX="$prefix" BINDIR="$prefix/bin" MANDIR="$prefix/share/man" \
-            DESTDIR="$stage" install
-        install -d "$stage$prefix/share/doc/fate"
-        install -m 644 LICENSE "$stage$prefix/share/doc/fate/LICENSE"
-        install -m 644 nano/LICENSE "$stage$prefix/share/doc/fate/nano-LICENSE"
+            # Stage exactly the normal installation layout without writing to PREFIX.
+            stage=$(mktemp -d "${TMPDIR:-$prefix/tmp}/fate-package.XXXXXX")
+            trap 'rm -rf -- "$stage"' 0
+            trap 'exit 1' HUP INT TERM
+            make PREFIX="$prefix" BINDIR="$prefix/bin" MANDIR="$prefix/share/man" \
+                DESTDIR="$stage" install
+            install -d "$stage$prefix/share/doc/fate"
+            install -m 644 LICENSE "$stage$prefix/share/doc/fate/LICENSE"
+            install -m 644 nano/LICENSE "$stage$prefix/share/doc/fate/nano-LICENSE"
 
-        deb="fate_${version}_${arch}.deb"
-        termux-create-package --prefix "$prefix" --files-dir "$stage$prefix" \
-            --deb-dir "$repo" --deb-name "$deb" --pkg-version "$version" \
-            --pkg-arch "$arch" packaging/termux.yaml
-        [ -f "$repo/$deb" ] || fail "Expected package was not created: $deb"
-        echo "==> Package built: $repo/$deb"
-        echo "    Install with: apt install ./$deb"
-        ;;
-esac
-echo "==> done"
+            deb="fate_${version}_${arch}.deb"
+            termux-create-package --prefix "$prefix" --files-dir "$stage$prefix" \
+                --deb-dir "$repo" --deb-name "$deb" --pkg-version "$version" \
+                --pkg-arch "$arch" packaging/termux.yaml
+            [ -f "$repo/$deb" ] || fail "Expected package was not created: $deb"
+            echo "==> Package built: $repo/$deb"
+            echo "    Install with: apt install ./$deb"
+            ;;
+    esac
+    echo "==> done"
+}
+run_build 2>&1 | tee -a "$repo/build.log"
