@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.8.1]
+
+### Fixes
+
+- expose ncurses wide-character APIs on Termux (0b320530)
+- resolve checkout before Zsh changes $0 inside functions (8a8ec539)
+- append output to build.log across runs (dda78558)
+
+### Maintenance
+
+- stream FATE build output and errors to build.log (92fbc0aa)
+
+
+## [0.8.0]
+
+### Features
+
+- switch buffers with Alt+arrows and Ctrl-N/P in either mode (fe7f22ec)
+
+### Fixes
+
+- preserve CRLF bytes during bracketed paste reads (9cf8ff13)
+- reveal short lines after horizontal scrolling (961135f9)
+- verify settings round trip and report save failures (371d0aac)
+- keep modal cursor hidden across settings redraws (7bad1402)
+- insert bracketed clipboard paste as a single literal edit (f1585738)
+- keep the cursor at the edit when hard wrapping (0312b604)
+- align rendered cursor with buffer positions (b1cc5e10)
+- refuse unsafe file replacements and unreadable startup buffers (ea84f9f7)
+- preserve existing line endings and final newlines (39a4b882)
+
+### Documentation
+
+- clarify settings, wrapping and file handling limitations (cc308987)
+- list six accepted editor features on the roadmap (82a7ffa3)
+- limit AGENTS.md to AI contribution rules (46526907)
+- record FATE audit and Termux resize observations (bf674d62)
+
+### Maintenance
+
+- align footer regression coverage with recovered shortcuts (fa892186)
+- reconcile main ancestry with recovered FATE history (da7312d5)
+- reconcile recovered FATE work with development (632d9239)
+- ran svf next. no version bump made (a1cc9a7a)
+
+
 ## [0.7.0]
 
 ### Features
