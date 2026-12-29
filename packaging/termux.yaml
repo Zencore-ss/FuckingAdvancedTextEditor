@@ -1,7 +1,7 @@
 # VERSION and Architecture are supplied by build.sh from the checkout and dpkg.
 control:
   Package: fate
-  Maintainer: Zencore-ss <crypto_code_weaver_syndicate@proton.me>
+  Maintainer: Zencore-ss <admin@zencore-ss.com>
   Section: editors
   Priority: optional
   Depends: ncurses, libc++

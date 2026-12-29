@@ -6,5 +6,5 @@ compile_commands.json
 .cache/
 docs/archive/navi
 
-/build.log
+build.log
 fate_*.deb
