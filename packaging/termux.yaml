@@ -1,6 +1,8 @@
 # VERSION and Architecture are supplied by build.sh from the checkout and dpkg.
 control:
   Package: fate
+  Version: 0.9.0
+  Architecture: aarch64
   Maintainer: Zencore-ss <admin@zencore-ss.com>
   Section: editors
   Priority: optional
@@ -10,17 +12,21 @@ control:
 
 data_files:
   bin/fate:
-    source: bin/fate
+    source: fate
     perm: "755"
+
   share/man/man1/fate.1:
-    source: share/man/man1/fate.1
+    source: fate.1
     perm: "644"
+
   share/fate/syntax:
-    source: share/fate/syntax
+    source: nano/syntax
     source_recurse: true
+
   share/doc/fate/LICENSE:
-    source: share/doc/fate/LICENSE
+    source: LICENSE
     perm: "644"
+
   share/doc/fate/nano-LICENSE:
-    source: share/doc/fate/nano-LICENSE
+    source: nano/LICENSE
     perm: "644"

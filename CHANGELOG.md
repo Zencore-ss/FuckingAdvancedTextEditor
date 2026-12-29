@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.9.0]
+
+### Features
+
+- add interactive build actions and native Termux packaging (17aa1c01)
+- indent and unindent the current line or marked region (9aeaad0d)
+- mark, highlight, copy, cut, delete and paste text regions (6b20e51c)
+- support Ctrl-Home and Ctrl-End document navigation (62fee379)
+
+### Fixes
+
+- fixed a buildvscript bug (c7424228)
+- expose wide-character ncurses APIs in build and render tests (e46e1ad7)
+- allow forced builds with the bundled syntax directory (32542bf8)
+
+### Documentation
+
+- vuild log (7841f236)
+- synchronize help, settings, tools and manual with implemented behavior (27a15f90)
+
+### Maintenance
+
+- v0.8.1 (eaf828e6)
+
+
 ## [0.8.1]
 
 ### Fixes

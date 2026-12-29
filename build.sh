@@ -4,15 +4,15 @@ set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: ./build.sh [--build | --install | --termux | --package] [--bump-version] [--yes]
+Usage: ./build.sh [--build | --install | --termux | --package] [--yes]
   --build         Rebuild the editor for use from this checkout.
   --install       Build and install directly under PREFIX (default /usr/local).
-  --termux        Build a native Termux .deb without installing it.
-  --package       Select the native package backend (currently Termux).
-  --bump-version  Run svf next before building; otherwise use the current VERSION.
+  --termux        Build a native Termux .deb and install it with APT.
+  --package       Build a native package without installing it (currently Termux).
   --yes           Authorize the selected action without prompting.
   -h, --help      Show this help.
 
+Every authorized build runs svf next and svf sync before compiling.
 Without an action, an interactive menu offers the supported actions.
 EOF
 }
@@ -24,7 +24,7 @@ fail() {
 
 action=
 yes=0
-bump=0
+install_package=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --build|--install|--termux|--package)
@@ -32,7 +32,7 @@ while [ "$#" -gt 0 ]; do
             action=$1
             ;;
         --yes) yes=1 ;;
-        --bump-version) bump=1 ;;
+        --bump-version) ;; # Compatibility: versioning now always runs.
         -h|--help) usage; exit 0 ;;
         *) usage >&2; fail "Unknown argument: $1" ;;
     esac
@@ -54,7 +54,7 @@ if [ -z "$action" ]; then
     fi
     printf 'Build FATE [b], install directly [i]'
     if [ "$termux" -eq 1 ]; then
-        printf ', build a Termux .deb [p]'
+        printf ', build and install a Termux .deb [p]'
     fi
     printf ', or quit [q]: '
     read -r choice || exit 1
@@ -70,6 +70,10 @@ fi
 case "$action" in
     --package|--termux)
         [ "$termux" -eq 1 ] || fail "Native Termux packaging requires a Termux PREFIX."
+        if [ "$action" = --termux ]; then
+            install_package=1
+            command -v apt-get >/dev/null 2>&1 || fail "apt-get is required."
+        fi
         action=--termux
         command -v termux-create-package >/dev/null 2>&1 ||
             fail "termux-create-package is required."
@@ -79,16 +83,18 @@ case "$action" in
             aarch64|arm|i686|x86_64) ;;
             *) fail "Unsupported Termux architecture: $arch" ;;
         esac
-        echo "==> Build a Termux $arch .deb in $repo (no installation)."
+        if [ "$install_package" -eq 1 ]; then
+            echo "==> Build a Termux $arch .deb in $repo and install it with APT."
+        else
+            echo "==> Build a Termux $arch .deb in $repo (no installation)."
+        fi
         ;;
     --build) echo "==> Rebuild $repo/fate for use from this checkout." ;;
     --install) echo "==> Build and install FATE under $prefix." ;;
 esac
 command -v make >/dev/null 2>&1 || fail "make is required."
-if [ "$bump" -eq 1 ]; then
-    command -v svf >/dev/null 2>&1 || fail "svf is required for --bump-version."
-    echo "==> Run svf next before building."
-fi
+command -v svf >/dev/null 2>&1 || fail "svf is required for every build."
+echo "==> Run svf next and svf sync before building."
 if [ "$yes" -ne 1 ]; then
     [ -t 0 ] || fail "Use --yes to authorize writes non-interactively."
     printf 'Proceed? [y/N] '
@@ -98,9 +104,10 @@ fi
 
 # Keep the approved build output visible and append it to the checkout log.
 run_build() {
-    if [ "$bump" -eq 1 ]; then
-        svf next --yes
-    fi
+    echo "==> svf next --yes"
+    svf next --yes
+    echo "==> svf sync --yes"
+    svf sync --yes
 
     case "$action" in
         --build)
@@ -136,7 +143,17 @@ run_build() {
             [ -f "$stage$prefix/$deb" ] || fail "Expected package was not created: $deb"
             mv -fT -- "$stage$prefix/$deb" "$repo/$deb"
             echo "==> Package built: $repo/$deb"
-            echo "    Install with: apt install ./$deb"
+            if [ "$install_package" -eq 1 ]; then
+                echo "==> Installing $deb with APT"
+                if [ "$yes" -eq 1 ]; then
+                    apt-get install --reinstall -y "$repo/$deb"
+                else
+                    apt-get install --reinstall "$repo/$deb"
+                fi
+                dpkg -S "$prefix/bin/fate"
+            else
+                echo "    Install with: apt install ./$deb"
+            fi
             ;;
     esac
     echo "==> done"
