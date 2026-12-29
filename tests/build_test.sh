@@ -42,23 +42,22 @@ cat > "$work/bin/termux-create-package" <<'EOF'
 #!/bin/sh
 set -eu
 printf 'package %s\n' "$*" >> "$LOG"
-[ "$#" -eq 13 ]
+[ "$#" -eq 7 ]
 [ "$1" = --prefix ]
-[ "$3" = --files-dir ]
-[ "$5" = --deb-dir ]
-[ "$7" = --deb-name ]
-[ "$9" = --pkg-version ]
-[ "${10}" = "$(cat VERSION)" ]
-[ "${11}" = --pkg-arch ]
-[ "${12}" = aarch64 ]
-[ "${13}" = packaging/termux.yaml ]
-test -f "$4/bin/fate"
-test -f "$4/share/man/man1/fate.1"
-test -f "$4/share/fate/syntax/default.nanorc"
-test -f "$4/share/doc/fate/LICENSE"
-test -f "$4/share/doc/fate/nano-LICENSE"
-printf '%s\n' "$4" > "$LOG.stage"
-touch "$6/$8"
+[ "$3" = --pkg-version ]
+[ "$4" = "$(cat "$(dirname "$LOG")/checkout/VERSION")" ]
+[ "$5" = --pkg-arch ]
+[ "$6" = aarch64 ]
+[ "$7" = "$(dirname "$LOG")/checkout/packaging/termux.yaml" ]
+test -f "$7"
+test -f bin/fate
+test -f share/man/man1/fate.1
+test -f share/fate/syntax/default.nanorc
+test -f share/doc/fate/LICENSE
+test -f share/doc/fate/nano-LICENSE
+printf '%s\n' "$PWD" > "$LOG.stage"
+printf '%s\n' 'new package' > "fate_${4}_${6}.deb"
+[ "${FAIL_PACKAGE:-0}" -eq 0 ] || exit 8
 EOF
 cat > "$work/bin/svf" <<'EOF'
 #!/bin/sh
@@ -86,8 +85,13 @@ test "$(wc -c < build.log)" -gt "$prior_size"
 if FAIL_MAKE=1 bash build.sh --build --yes >/dev/null 2>&1; then exit 1; fi
 
 export PREFIX=/data/data/com.termux/files/usr
+deb="fate_$(cat VERSION)_aarch64.deb"
+printf '%s\n' 'old package' > "$deb"
+if FAIL_PACKAGE=1 bash build.sh --package --yes >/dev/null 2>&1; then exit 1; fi
+grep -Fx 'old package' "$deb"
+test ! -d "$(cat "$LOG.stage")"
 bash build.sh --package --yes
-test -f "fate_$(cat VERSION)_aarch64.deb"
+grep -Fx 'new package' "$deb"
 test ! -d "$(cat "$LOG.stage")"
 if grep -q '^svf ' "$LOG"; then exit 1; fi
 

@@ -126,10 +126,15 @@ run_build() {
             install -m 644 nano/LICENSE "$stage$prefix/share/doc/fate/nano-LICENSE"
 
             deb="fate_${version}_${arch}.deb"
-            termux-create-package --prefix "$prefix" --files-dir "$stage$prefix" \
-                --deb-dir "$repo" --deb-name "$deb" --pkg-version "$version" \
-                --pkg-arch "$arch" packaging/termux.yaml
-            [ -f "$repo/$deb" ] || fail "Expected package was not created: $deb"
+            # Avoid broken CLI file/directory overrides in termux-create-package.
+            # Relative manifest sources and the default .deb output use this cwd.
+            (
+                cd "$stage$prefix"
+                termux-create-package --prefix "$prefix" --pkg-version "$version" \
+                    --pkg-arch "$arch" "$repo/packaging/termux.yaml"
+            )
+            [ -f "$stage$prefix/$deb" ] || fail "Expected package was not created: $deb"
+            mv -fT -- "$stage$prefix/$deb" "$repo/$deb"
             echo "==> Package built: $repo/$deb"
             echo "    Install with: apt install ./$deb"
             ;;
