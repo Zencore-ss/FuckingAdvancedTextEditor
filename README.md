@@ -13,15 +13,18 @@ cohesive pastel color palette.
 - Syntax highlighting using a subset of GNU nano’s nanorc syntax
 - Bundled syntax files - no external nano install required
 - Cohesive Catppuccin Mocha-inspired color palette
-- Runtime config menu (F2) - no config file editing needed
+- Runtime settings (Alt+C / F2) and buffer tools (Alt+T / F5)
+- Per-buffer text marking, clipboard, region deletion and line indentation
 - Auto-indent on Enter, `o`, and `O`
-- Search with wrap-around, repeat with `n` / `N`
+- Literal, case-sensitive search within the current buffer with wrap-around;
+  repeat with `n` / `N` in Normal mode
 - Multiple buffers: `fate *.cpp docs/*.md` opens them all; Ctrl-N/Ctrl-P or
   `:n` / `:prev` to switch, `^X` / `:q` closes one buffer
-- `:e <file>` to open another file, `:e!` to discard and reload
+- `:e <file>` replaces the current buffer with another existing file;
+  `:e` reloads it, and `:e! [file]` permits discarding unsaved changes
 - `:syntax on|off` to toggle highlighting at runtime
-- `:syntax <name>` to force a syntax, settings-menu row to pick one when
-  the editor is opened without a file
+- `:syntax <name>` or the Settings Syntax row forces a syntax; select Auto
+  or run `:syntax auto` to restore detection
 - Long lines scroll horizontally by default. F2 offers display-only soft wrap.
 - Optional hard wrap (nano-style fill) at a configurable text width
 - `:entab` converts indentation to tabs, `:detab` expands every tab to
@@ -114,9 +117,9 @@ when the terminal reports the modified keys.
 
 Insert mode:
     ^S   Save          ^X   Exit          ^K   Cut text/line
-    ^U   Paste         ^F   Find          F2   Config
-    ^G   Help (any mode)
-    Esc  Enter Normal
+    ^U   Paste         ^F   Find          Alt+C / F2  Settings
+    ^G   Help (any mode)                  Alt+T / F5  Tools
+    Esc  Clear active mark; otherwise enter Normal
 
 Normal mode:
     i    Insert        a    Append        A    Append at EOL
@@ -129,7 +132,7 @@ Normal mode:
     n    Next match    N    Previous match
     :w   Save          :q   Close if saved    :wq / :x  Save + close
     :q!  Discard edits and close the current buffer
-    :e <file>  Open file (:e! discards changes)
+    :e [file]   Reload or replace current buffer (:e! permits discard)
     :syntax on|off   Toggle highlighting
     :syntax <name>   Force syntax (:syntax auto detects again)
     :entab     Convert indentation to tabs (whole file)
@@ -160,22 +163,31 @@ In either mode, press Alt+A (or choose **Mark region** in Alt+T / F5
 Tools), then move the cursor to highlight text. The selection is the
 text between the anchor and cursor, including any crossed line separators.
 Use Alt+A again or Esc to clear the mark. Ctrl-Home/End and the arrow keys
-can extend the region. The mark and clipboard belong to the current buffer.
+can extend the region. In Normal mode, arrows, Home/End and PgUp/PgDn
+also move the cursor while a mark is active; without a mark, use the
+Normal-mode movement commands. The mark and clipboard belong to the current
+buffer. The status bar shows MARK while an anchor is set.
 
 - Alt+6 copies marked text, or the current line without a mark.
 - Ctrl-K cuts marked text or the current line; Normal mode dd does the same.
 - Normal mode yy copies marked text or the current line.
 - Alt+Delete deletes only marked text without changing the clipboard.
-  With no nonempty region, it does nothing.
+  With no nonempty region, it does nothing. An anchor without selected text
+  also makes Alt+6 and Ctrl-K (or yy and dd) no-ops; clear the anchor to
+  copy or cut a whole line.
 - Ctrl-U or Normal mode p pastes a marked-region clipboard at the cursor,
   or a whole-line clipboard below the current line. Paste never implicitly
   replaces a marked region.
 
 Ordinary typing (except Tab with a nonempty region), Backspace and Delete
 keep their usual behavior and clear the mark; use Alt+Delete to remove the entire marked region.
-Cut, copy and delete clear a nonempty mark; copy does not modify the file.
-A cut, delete or paste is one undoable edit. Region clipboard data retains
-its original line separators. Modifier shortcuts require terminal support.
+Successful cut, copy, deletion and paste clear the mark; copy does not
+modify the file. A cut, delete or paste is one undoable edit. Undo and
+redo restore buffer text and cursor position but clear the mark; clipboard
+contents are not part of the undo history. Region clipboard data retains
+its original line separators. Modifier shortcuts require terminal support;
+for deletion use forward Delete, not Backspace. Shift+Tab is not bound to
+unindent; Alt+U or Tools works instead.
 
 ### Indentation
 
@@ -193,7 +205,7 @@ also available from Alt+T / F5 Tools and the Normal-mode commands
 
 ## Configuration
 
-Open settings with F2 or `:config`. Use Up/Down to select a row and
+Open settings with Alt+C or F2 in either mode, or `:config` from Normal mode. Use Up/Down to select a row and
 Left/Right to change tab width, text width (steps of four), or syntax.
 Press Enter to toggle a switch or run an action. Changes take effect
 immediately. Esc, q and Ctrl-C close the menu without reverting changes.
@@ -243,7 +255,9 @@ do not support bracketed paste still send individual keystrokes.
 
 ### Saved settings
 
-FATE uses `~/.config/fate/fate.conf` under the account home directory.
+FATE uses `~/.config/fate/fate.conf` under the real user's account home
+from the account database, not the `HOME` or `XDG_CONFIG_HOME` environment
+variables.
 Settings take effect in the current session immediately; saving is not
 required to apply them. Use **Save settings** in F2 to persist immediately.
 FATE also saves settings on normal exit and reports write failures.
@@ -286,7 +300,10 @@ source code is also GPL-3.0, so the entire repository is a single license.
 - Help, Settings and Tools respond to resizing. All require at least
   32 columns by 8 rows; enlarge the terminal or hide the on-screen keyboard.
 - Hard wrap counts bytes and leaves lines without a suitable break point long.
-- Search has no replace. Use Ctrl-F or `:/pattern` and repeat with n/N.
+- Search matches literal, case-sensitive substrings on individual lines
+  in the active buffer; it does not search multiple buffers or support
+  regex, multiline patterns or replacement. Use Ctrl-F or `:/pattern` and
+  repeat with n/N in Normal mode.
 - Files load in full. Undo stores full snapshots and can leave a buffer
   marked modified after restoring its saved text.
 - Keybindings are fixed. External commands and plugins are unsupported.
