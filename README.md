@@ -58,14 +58,38 @@ Custom prefix (e.g. Homebrew or a Termux prefix):
 The build fails loudly if `nano/syntax/` is missing - the bundled .nanorc files
 are required.
 
-### Developer build
+### Developer build and packaging
 
-If you build from source as a developer or maintainer, `./build.sh` runs the
-whole flow in one shot on an up-to-date checkout: it bumps the version with
-SemVer Forge (`svf next --yes`), builds with `make`, and on success installs
-natively with `make install` (honoring `PREFIX`). If `svf` is not on your
-PATH, the version bump is skipped and the script still builds and installs.
+Run `./build.sh` to choose an action interactively. It detects the Termux
+installation prefix and offers a native Termux package on that platform.
+The script does not clone, pull, install dependencies, or change the version
+by default.
 
+    ./build.sh --build
+    ./build.sh --install
+    ./build.sh --termux
+    ./build.sh --build --yes
+
+`--build` rebuilds the checkout binary, `--install` builds and installs
+under `PREFIX` (default `/usr/local`), and `--termux` builds a native
+`.deb` without installing it. `--package` selects the native packaging
+backend (currently Termux only). Each action asks for confirmation unless
+`--yes` is supplied. Non-interactive builds require an explicit action
+and `--yes`.
+
+Termux packaging requires `termux-create-package` 0.12.0 or later
+and `dpkg` in addition to the normal build dependencies. The manifest
+is `packaging/termux.yaml`. The script stages the installation with
+`make install DESTDIR=...`, includes both license files, and produces
+`fate_VERSION_ARCH.deb` in the repository. The package uses the checkout's
+`VERSION` and the architecture reported by `dpkg`.
+
+    apt install "./fate_$(cat VERSION)_$(dpkg --print-architecture).deb"
+    dpkg -S "$PREFIX/bin/fate"
+
+Other packaging backends, including Arch PKGBUILD, are not yet provided.
+
+To explicitly request a version bump before a build, add `--bump-version`.
 Versioning is owned by SemVer Forge - the `VERSION` file is never bumped by
 hand: https://github.com/Zencore-ss/semver-forge
 

@@ -5,3 +5,4 @@ fate
 compile_commands.json
 .cache/
 docs/archive/navi
+fate_*.deb

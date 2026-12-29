@@ -1,0 +1,90 @@
+#!/bin/sh
+# Exercise the build dispatcher without installing software or bumping a version.
+set -eu
+cd "$(dirname "$0")/.."
+root=$(pwd -P)
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' 0
+trap 'exit 1' HUP INT TERM
+mkdir -p "$work/bin" "$work/checkout/nano" "$work/checkout/packaging"
+cp build.sh VERSION LICENSE "$work/checkout/"
+cp nano/LICENSE "$work/checkout/nano/"
+cp packaging/termux.yaml "$work/checkout/packaging/"
+export LOG="$work/calls"
+export TMPDIR="$work"
+export PATH="$work/bin:$PATH"
+
+cat > "$work/bin/make" <<'EOF'
+#!/bin/sh
+set -eu
+printf 'make %s\n' "$*" >> "$LOG"
+prefix=
+stage=
+for arg do
+    case "$arg" in
+        PREFIX=*) prefix=${arg#PREFIX=} ;;
+        DESTDIR=*) stage=${arg#DESTDIR=} ;;
+    esac
+done
+if [ -n "$stage" ]; then
+    mkdir -p "$stage$prefix/bin" "$stage$prefix/share/man/man1" "$stage$prefix/share/fate/syntax"
+    touch "$stage$prefix/bin/fate" "$stage$prefix/share/man/man1/fate.1" \
+        "$stage$prefix/share/fate/syntax/default.nanorc"
+fi
+EOF
+cat > "$work/bin/dpkg" <<'EOF'
+#!/bin/sh
+[ "$*" = "--print-architecture" ] || exit 1
+echo aarch64
+EOF
+cat > "$work/bin/termux-create-package" <<'EOF'
+#!/bin/sh
+set -eu
+printf 'package %s\n' "$*" >> "$LOG"
+[ "$#" -eq 13 ]
+[ "$1" = --prefix ]
+[ "$3" = --files-dir ]
+[ "$5" = --deb-dir ]
+[ "$7" = --deb-name ]
+[ "$9" = --pkg-version ]
+[ "${10}" = "$(cat VERSION)" ]
+[ "${11}" = --pkg-arch ]
+[ "${12}" = aarch64 ]
+[ "${13}" = packaging/termux.yaml ]
+test -f "$4/bin/fate"
+test -f "$4/share/man/man1/fate.1"
+test -f "$4/share/fate/syntax/default.nanorc"
+test -f "$4/share/doc/fate/LICENSE"
+test -f "$4/share/doc/fate/nano-LICENSE"
+printf '%s\n' "$4" > "$LOG.stage"
+touch "$6/$8"
+EOF
+cat > "$work/bin/svf" <<'EOF'
+#!/bin/sh
+printf 'svf %s\n' "$*" >> "$LOG"
+EOF
+chmod +x "$work/bin/"*
+cd "$work/checkout"
+export PREFIX=/usr/local
+
+sh build.sh --help >/dev/null
+if sh build.sh --unknown >/dev/null 2>&1; then exit 1; fi
+if sh build.sh --build --install --yes >/dev/null 2>&1; then exit 1; fi
+if sh build.sh --build </dev/null >/dev/null 2>&1; then exit 1; fi
+if sh build.sh --termux --yes >/dev/null 2>&1; then exit 1; fi
+test ! -e "$LOG"
+
+sh build.sh --build --yes
+grep -Fx 'make -B PREFIX=/usr/local fate' "$LOG"
+sh build.sh --install --yes
+grep -Fx 'make PREFIX=/usr/local install' "$LOG"
+
+export PREFIX=/data/data/com.termux/files/usr
+sh build.sh --package --yes
+test -f "fate_$(cat VERSION)_aarch64.deb"
+test ! -d "$(cat "$LOG.stage")"
+if grep -q '^svf ' "$LOG"; then exit 1; fi
+
+sh build.sh --build --bump-version --yes
+grep -Fx 'svf next --yes' "$LOG"
+echo "build dispatcher tests passed"

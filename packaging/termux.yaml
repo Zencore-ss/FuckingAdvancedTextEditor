@@ -1,0 +1,26 @@
+# VERSION and Architecture are supplied by build.sh from the checkout and dpkg.
+control:
+  Package: fate
+  Maintainer: Zencore-ss <crypto_code_weaver_syndicate@proton.me>
+  Section: editors
+  Priority: optional
+  Depends: ncurses, libc++
+  Homepage: https://github.com/Zencore-ss/FuckingAdvancedTextEditor
+  Description: FATE - a modal terminal text editor
+
+data_files:
+  bin/fate:
+    source: bin/fate
+    perm: "755"
+  share/man/man1/fate.1:
+    source: share/man/man1/fate.1
+    perm: "644"
+  share/fate/syntax:
+    source: share/fate/syntax
+    source_recurse: true
+  share/doc/fate/LICENSE:
+    source: share/doc/fate/LICENSE
+    perm: "644"
+  share/doc/fate/nano-LICENSE:
+    source: share/doc/fate/nano-LICENSE
+    perm: "644"
