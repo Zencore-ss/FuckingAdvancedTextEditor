@@ -88,8 +88,13 @@ is `packaging/termux.yaml`. The script stages the installation with
 `fate_VERSION_ARCH.deb` in the repository. The package uses the checkout's
 `VERSION` and the architecture reported by `dpkg`.
 
+    dpkg-deb -f "./fate_$(cat VERSION)_$(dpkg --print-architecture).deb" Package Version Architecture
     apt install "./fate_$(cat VERSION)_$(dpkg --print-architecture).deb"
     dpkg -S "$PREFIX/bin/fate"
+
+Build and inspect the package from the same checkout as its binary and
+manifest. A direct `make install` copies files without registering a package
+with DPKG; use APT to install the `.deb` for package-manager ownership.
 
 Other packaging backends, including Arch PKGBUILD, are not yet provided.
 
