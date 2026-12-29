@@ -22,9 +22,11 @@ fate: $(SRCS) $(HDRS) nano/syntax/
 	$(CXX) $(CPPFLAGS) $(FATE_CPPFLAGS) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS) $(LDLIBS)
 
 nano/syntax/:
-	@echo "ERROR: nano/syntax/ directory is missing." >&2
-	@echo "Copy the .nanorc files from GNU nano into nano/syntax/ before building." >&2
-	@exit 1
+	@if [ ! -d "$@" ]; then \
+	    echo "ERROR: nano/syntax/ directory is missing." >&2; \
+	    echo "Copy the .nanorc files from GNU nano into nano/syntax/ before building." >&2; \
+	    exit 1; \
+	fi
 
 test: .nanorc-test .config-test .buffer-test .render-test
 	./.nanorc-test
