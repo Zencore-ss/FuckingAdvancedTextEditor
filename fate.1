@@ -14,7 +14,7 @@ word motions, line operations, and
 .B :wq
 style commands.
 .PP
-Syntax highlighting is nanorc-compatible: fate loads the bundled
+Syntax highlighting supports a subset of nanorc directives: fate loads the bundled
 .I .nanorc
 files copied verbatim from GNU nano, remapped onto a cohesive
 Catppuccin Mocha-inspired palette. No external nano installation is
@@ -89,10 +89,10 @@ exits. If the buffer has unsaved changes, a second
 closes it without saving.
 .TP
 .B Ctrl-K
-Cut the current line into the clipboard.
+Cut marked text, or the current line if no mark is active. See MARKING.
 .TP
 .B Ctrl-U
-Paste the clipboard below the current line.
+Paste a region at the cursor, or a whole-line clipboard below the current line.
 .TP
 .B Ctrl-F
 Search forward for a string (wraps around the end of the file).
@@ -105,18 +105,24 @@ Cancel the current prompt or close the active dialog (config menu, help
 window). The terminal-level interrupt is disabled while fate runs, so this
 key is handled by the editor itself.
 .TP
-.B F2
-Open the settings menu in either mode. The last action's feedback remains
-visible after closing. Use Reload nanorc to refresh the syntax list.
-The Tools entries run :entab, :detab or :trim on the current buffer.
-Press Enter, then y to apply. Any other key cancels. Press u in Normal
-mode to undo a change.
+.B F2 / Alt+C
+Open the settings menu in either mode. Up/Down select; Left/Right change
+widths or syntax; Enter toggles or applies actions. Settings apply
+immediately. The last action's feedback remains visible after closing.
+Use Reload nanorc to refresh the syntax list.
+.TP
+.B F5 / Alt+T
+Open the Tools menu in either mode. Entab, Detab and Trim apply to the
+entire buffer. Indent and Unindent apply to the current line or marked
+lines. Press Enter, then y to apply a text edit; any other key cancels.
+Mark region starts or clears the mark immediately. Undo with u in Normal
+mode. The :tools command opens the same menu.
 .TP
 .B Esc
-Enter Normal mode.
+Clear a mark if active; otherwise enter Normal mode.
 .TP
 .B Tab
-Insert spaces according to
+Indent a marked region, otherwise insert spaces according to
 .IR tab_width ,
 or a literal tab character when
 .B expand_tab
@@ -124,6 +130,48 @@ is 0.
 .TP
 .B Arrows, Home, End, PgUp, PgDn, Backspace, Delete
 Standard cursor and editing behavior.
+.TP
+.B Ctrl-Home / Ctrl-End
+Jump to the start or end of the document in either mode when the terminal
+reports the modified keys.
+.SH MARKING
+Mark text in either mode with Alt+A or the Mark region entry in Tools
+(Alt+T or F5). Move the cursor with the normal movement keys or arrows,
+Home, End and Ctrl-Home/End to select text between the anchor and cursor,
+including crossed line separators. The marked text is highlighted.
+Alt+A again or Esc clears the mark. Mark and clipboard are per buffer.
+.TP
+.B Alt+6
+Copy marked text, or the current line without a mark.
+.TP
+.B Ctrl-K
+Cut marked text, or cut the current line without a mark.
+.TP
+.B Alt+Delete
+Delete only the marked region without changing the clipboard. No effect if
+there is no nonempty selection.
+.TP
+.B Ctrl-U
+Paste region clipboard data at the cursor or line clipboard data below
+the current line. Does not implicitly delete marked text.
+.PP
+Ctrl-K and Ctrl-U work in both modes. Normal mode dd, yy and p also
+work with the region clipboard. Ordinary typing (except Tab with a marked region) and ordinary
+Backspace/Delete clear the mark and retain their usual behavior.
+Cut, delete and paste each create one undo step; copying does not edit.
+Region clipboards preserve line separators. Modified keys require
+terminal support.
+.SH INDENTATION
+Alt+I indents and Alt+U unindents the current line or all lines touched
+by a marked region in either mode. Tab also indents a nonempty region;
+without one it retains its normal Insert-mode behavior.
+A selection ending at column zero excludes that line.
+Indent adds one configured tab width of spaces or one literal tab,
+according to expand_tab. Unindent removes up to one tab stop of leading
+whitespace without deleting other text. The mark remains active, and
+cursor and anchor track their original text. Each change creates one
+undo step. Tools (Alt+T or F5) and the :indent and :unindent commands
+provide the same operations.
 .SH LONG LINES
 By default long lines scroll horizontally. Moving the cursor past
 the right edge slides the view with it, and every command that reaches
@@ -187,13 +235,13 @@ Move to file start, file end.
 Delete the character under the cursor.
 .TP
 .B dd
-Cut the current line.
+Cut marked text or the current line.
 .TP
 .B yy
-Copy (yank) the current line into the clipboard.
+Copy marked text or the current line into the clipboard.
 .TP
 .B p
-Paste the clipboard below the current line.
+Paste a region at the cursor, or a whole-line clipboard below the current line.
 .TP
 .B u
 Undo. Full-snapshot history, capped at 1000 changes.
@@ -260,8 +308,14 @@ remainder with spaces) using
 Each of the three whitespace commands creates one undo step when it
 changes the buffer. A command with no changes leaves the undo history intact.
 .TP
+.BR :indent " / " :unindent
+Indent or unindent the current line or marked lines; see INDENTATION.
+.TP
 .B :config
 Open the settings menu.
+.TP
+.B :tools
+Open the Tools menu, also available via Alt+T or F5.
 .TP
 .B :help
 Open the key-binding cheat sheet. Entries wrap when the terminal changes
@@ -304,8 +358,8 @@ normal exit. Each line is
 .IB key " " value :
 .TP
 .B tab_width
-Integer from 1 to 16. Number of spaces inserted by Tab and rendered per
-tab character. Default: 4.
+Integer from 1 to 16. Number of spaces inserted by an expanded Tab,
+width of display tab stops, and indentation step. Default: 4.
 .TP
 .B line_numbers
 0 or 1. Show the line-number gutter. Default: 1.
@@ -326,12 +380,12 @@ spaces; when 0, it inserts a literal tab character.
 the buffer. Default: 0.
 .TP
 .B hard_wrap
-0 or 1. When 1, lines are broken at the last space before
+0 or 1. When 1, lines are broken at the last space or tab at or before
 .I text_width
 while typing. Default: 0.
 .TP
 .B text_width
-Integer from 8 to 512. Column limit used by
+Integer from 8 to 512. Byte limit used by
 .BR hard_wrap .
 Default: 80.
 .TP
@@ -355,8 +409,9 @@ on Termux or
 .B /usr/local/share/fate/syntax
 for the default desktop prefix.
 .PP
-Unknown keys and malformed values are ignored; the built-in defaults
-apply to anything missing.
+Unknown keys are ignored; absent settings retain their built-in defaults.
+Numeric widths are clamped to their stated ranges. Boolean values use zero
+for off and nonzero integers for on.
 .SH FILES
 .TP
 .I ~/.config/fate/fate.conf
@@ -382,10 +437,14 @@ ID. Changing HOME does not redirect its settings.
 Should be set to a terminal description with color support, such as
 .IR xterm-256color .
 .SH LIMITATIONS
-Cursor movement is byte-based, so wide CJK characters may cause cursor
-drift. Search has no replace. Very large files are slow. macOS and BSD
-builds have not yet been verified by this project's CI. Mouse wheel
-behavior depends on the terminal's mouse protocol.
+Direct typing and prompts accept printable ASCII; bracketed paste
+preserves UTF-8 bytes. Movement and deletion preserve valid UTF-8 code
+points; full grapheme editing is not implemented. Combining characters
+and wide glyphs clipped at viewport boundaries use placeholders.
+Search has no replace. Hard wrap counts bytes. Files and undo snapshots
+are held in memory. Help, Settings and Tools need at least 32 columns
+by 8 rows. Modified keys and mouse wheel behavior depend on the terminal.
+macOS and BSD builds have not yet been verified by this project's CI.
 .SH EXIT STATUS
 .B fate
 exits 0 after a normal quit.

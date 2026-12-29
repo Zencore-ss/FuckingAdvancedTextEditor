@@ -53,7 +53,7 @@ const LineStyle& style_for(const std::string& l, const Syntax* syn,
     return ins.first->second;
 }
 
-std::string shortcut_footer(Mode mode, int width) {
+std::string shortcut_footer(Mode mode, int width, bool marking) {
     std::string text;
     const std::string gap = width >= 88 ? "  " : " ";
     const auto add = [&](const std::string& shortcut) {
@@ -62,6 +62,16 @@ std::string shortcut_footer(Mode mode, int width) {
             text += item;
     };
     add("^G Help");
+    if (marking) {
+        add("Alt+A Clear");
+        add("Alt+6 Copy");
+        add("^K Cut");
+        add("Alt+Del Delete");
+        add("Alt+I Indent");
+        add("Alt+U Unindent");
+        add("^U Paste");
+        return text;
+    }
     add(mode == MODE_INSERT ? "Esc Normal" : "i Insert");
     add("Alt+C Config");
     add("Alt+T Tools");
@@ -71,6 +81,7 @@ std::string shortcut_footer(Mode mode, int width) {
     add("^F Find");
     if (mode == MODE_INSERT) add("^K Cut" + gap + "^U Paste");
     else add("u Undo");
+    add("Alt+A Mark");
     return text;
 }
 
@@ -129,8 +140,11 @@ int byte_at_column(const std::string& text, int offset, int x, int tab_width,
 int last_offset(const Buffer& buf, int line, int width, int tab_width) {
     const auto& text = buf.lines[line];
     int cells = display_column(text, text.size(), tab_width);
-    // Only a cursor at end of line needs an extra insertion cell.
-    if (line != buf.cy || buf.cx != static_cast<int>(text.size()))
+    // A selected line separator needs a visible cell, just like an EOF cursor.
+    const auto region = buf.marked_region();
+    const bool selected_separator = region && line + 1 < buf.num_lines() &&
+        region->contains({line, static_cast<int>(text.size())});
+    if (!selected_separator && (line != buf.cy || buf.cx != static_cast<int>(text.size())))
         cells = std::max(0, cells - 1);
     return cells / width * width;
 }
@@ -266,6 +280,7 @@ EditorView render_draw(Buffer& buf, const Config& cfg,
     int col = 0;
     size_t byte = 0;
     const LineStyle* style = nullptr;
+    const auto region = buf.marked_region();
     for (int y = 0; y < static_cast<int>(view.rows.size()); ++y) {
         const auto& row = view.rows[y];
         const auto& text = buf.lines[row.line];
@@ -293,7 +308,8 @@ EditorView render_draw(Buffer& buf, const Config& cfg,
             const int start = std::max(col, row.offset);
             const int stop = std::min(next, end);
             const int pair = style->pairs[byte];
-            const attr_t attrs = style->attrs[byte];
+            const bool marked = region && region->contains({row.line, static_cast<int>(byte)});
+            const attr_t attrs = style->attrs[byte] | (marked ? A_REVERSE : 0);
             if (!glyph.tab && start == col && stop == next && glyph.cells == 1 &&
                 glyph.character < 127) {
                 mvaddch(y, view.gutter + col - row.offset,
@@ -313,6 +329,11 @@ EditorView render_draw(Buffer& buf, const Config& cfg,
             col = next;
             byte += glyph.bytes;
         }
+        // Highlight the selected newline in a vacant cell, including empty lines.
+        if (region && byte == text.size() && row.line + 1 < buf.num_lines() &&
+            col >= row.offset && col < end &&
+            region->contains({row.line, static_cast<int>(byte)}))
+            mvaddch(y, view.gutter + col - row.offset, ' ' | COLOR_PAIR(default_pair) | A_REVERSE);
     }
 
     // ── Status bar ─────────────────────────────────────────────
@@ -323,7 +344,7 @@ EditorView render_draw(Buffer& buf, const Config& cfg,
     attron(COLOR_PAIR(status_pair) | A_BOLD);
     mvhline(status_y, 0, ' ', W);
     const char* mode_name = (mode == MODE_INSERT) ? "INSERT" : "NORMAL";
-    std::string status = std::string("  ") + mode_name + "   " +
+    std::string status = std::string("  ") + mode_name + (buf.has_mark() ? " MARK " : "   ") +
         (buf.filename.empty() ? "[No Name]" : buf.filename.c_str()) +
         (buf.modified ? " ●" : "");
     if (syn) status += " [" + syn->name + "]";
@@ -355,7 +376,7 @@ EditorView render_draw(Buffer& buf, const Config& cfg,
     int help_pair = get_pair(FATE_TEXT, FATE_MANTLE);
     attron(COLOR_PAIR(help_pair));
     mvhline(help_y, 0, ' ', W);
-    const std::string help = shortcut_footer(mode, W);
+    const std::string help = shortcut_footer(mode, W, buf.has_mark());
     mvaddnstr(help_y, 0, help.c_str(), W);
     attroff(COLOR_PAIR(help_pair));
 

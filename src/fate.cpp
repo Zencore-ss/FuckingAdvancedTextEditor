@@ -5,6 +5,7 @@
 #include "palette.h"
 #include "pages.h"
 #include "paste.h"
+#include "keys.h"
 #include <ncurses.h>
 #include <glob.h>
 #include <sys/stat.h>
@@ -173,7 +174,27 @@ static void hard_wrap_line(Buffer& buf, const Config& cfg) {
     buf.hard_wrap(cfg.text_width);
 }
 
+static std::string toggle_mark(Buffer& buf) {
+    return buf.toggle_mark() ? "Mark set; move cursor to select text" : "Mark cleared";
+}
+static std::string cut_text(Buffer& buf) {
+    if (buf.has_mark()) return buf.cut_region() ? "Region cut" : "No marked text";
+    return buf.cut_line() ? "Line cut" : "Nothing to cut";
+}
+static std::string copy_text(Buffer& buf) {
+    if (buf.has_mark()) return buf.copy_region() ? "Region copied" : "No marked text";
+    buf.copy_line();
+    return "Line copied";
+}
+
 static std::string run_tool(Buffer& buf, const Config& cfg, TextTool tool) {
+    if (tool == TextTool::MarkRegion) return toggle_mark(buf);
+    if (tool == TextTool::Indent || tool == TextTool::Unindent) {
+        const bool remove = tool == TextTool::Unindent;
+        const bool region = buf.marked_region().has_value();
+        if (!buf.indent_lines(remove, cfg.tab_width, cfg.expand_tab)) return "No changes";
+        return std::string(region ? "Region " : "Line ") + (remove ? "unindented" : "indented");
+    }
     if (!buf.apply_tool(tool, cfg.tab_width)) return "No changes";
     if (tool == TextTool::Entab) return "Leading spaces converted to tabs";
     if (tool == TextTool::Detab) return "Tabs converted to spaces";
@@ -181,7 +202,7 @@ static std::string run_tool(Buffer& buf, const Config& cfg, TextTool tool) {
 }
 
 static void tools_menu(Buffer& buf, const Config& cfg, std::string& message) {
-    if (auto tool = choose_tool(message))
+    if (auto tool = choose_tool(message, buf.has_mark()))
         message = run_tool(buf, cfg, *tool);
 }
 
@@ -190,18 +211,18 @@ static void config_menu(Config& cfg, std::string& message) {
     enum { SoftWrap = 6, TextWidth, SyntaxChoice, Mouse, ReloadSyntax,
            SaveSettings, CloseMenu };
     Menu menu{{
-        {"Tab width", "Number of columns inserted by a Tab when spaces are selected."},
+        {"Tab width", "Spaces per expanded Tab and columns per tab stop. Sets the indent/unindent width."},
         {"Line numbers", "Show or hide the line-number gutter beside the document."},
         {"Auto-indent", "Copy leading whitespace when creating a new line."},
         {"Syntax highlighting", "Enable or disable syntax matching and color highlighting."},
         {"Tab key inserts", "Choose spaces or a literal tab character for the Tab key."},
-        {"Hard wrap", "Split document lines at the configured text width while editing."},
+        {"Hard wrap", "Split at a space or tab at or before the configured byte limit while typing. Does not affect bracketed paste."},
         {"Soft wrap", "Display long lines across rows without inserting line breaks. Hard wrap is independent."},
-        {"Text width", "Column limit for hard wrapping. Soft wrap uses the screen width."},
+        {"Text width", "Byte limit for hard wrapping. Soft wrap uses the screen width."},
         {"Syntax", "Select a loaded syntax definition, or Auto for filename detection."},
         {"Mouse", "Enable or disable mouse reporting and pointer navigation."},
         {"Reload nanorc", "Reload syntax definitions from the application syntax directory."},
-        {"Save settings", "Write the current settings to ~/.config/fate/fate.conf."},
+        {"Save settings", "Settings apply immediately. Write them now to ~/.config/fate/fate.conf; normal exit also saves."},
         {"Close", "Close this menu and return to the editor."},
     }};
     auto& feedback = menu.feedback;
@@ -319,6 +340,7 @@ int main(int argc, char** argv) {
     define_key("\033t", KEY_F(5)); // Alt+T
     define_key("\033[1;3C", KEY_F(3));
     define_key("\033[1;3D", KEY_F(4));
+    register_editing_keys();
     curs_set(1);
     palette_init();
     bkgd(COLOR_PAIR(get_pair(FATE_TEXT, FATE_BASE)));
@@ -467,6 +489,7 @@ int main(int argc, char** argv) {
         }
 
         if (ch == 27) {
+            if (buf.has_mark()) { buf.clear_mark(); message = "Mark cleared"; continue; }
             if (mode == MODE_INSERT) { mode = MODE_NORMAL; message = "-- NORMAL --"; }
             continue;
         }
@@ -481,9 +504,27 @@ int main(int argc, char** argv) {
             continue;
         }
 
+        if (ch == FATE_CTRL_HOME) { buf.move_file_start(); continue; }
+        if (ch == FATE_CTRL_END) { buf.move_file_end(); continue; }
+        if (ch == FATE_MARK) { message = toggle_mark(buf); continue; }
+        if (ch == FATE_COPY) { message = copy_text(buf); continue; }
+        if (ch == FATE_INDENT || (ch == '\t' && buf.marked_region())) {
+            message = run_tool(buf, cfg, TextTool::Indent);
+            continue;
+        }
+        if (ch == FATE_UNINDENT) {
+            message = run_tool(buf, cfg, TextTool::Unindent);
+            continue;
+        }
+        if (ch == FATE_DELETE_REGION) {
+            message = buf.delete_region() ? "Region deleted" : "No marked text";
+            continue;
+        }
+        if (ch == 11) { message = cut_text(buf); continue; }          // ^K
+        if (ch == 21) { message = buf.paste_clip() ? "Pasted" : "Clipboard empty"; continue; } // ^U
+        // A marked region is never implicitly replaced or deleted by typing.
+
         if (mode == MODE_INSERT) {
-            if (ch == 11) { buf.push_undo(); buf.cut_line();   message = "Line cut";   continue; }
-            if (ch == 21) { buf.push_undo(); buf.paste_clip(); message = "Pasted";     continue; }
             if (ch == 6)  {                                    // ^F
                 std::string q;
                 if (prompt_line("Search: ", q) && !q.empty()) {
@@ -521,6 +562,16 @@ int main(int argc, char** argv) {
             }
         }
         else if (mode == MODE_NORMAL) {
+            if (buf.has_mark()) {
+                if (ch == KEY_UP) { view.move_vertical(buf, cfg, -1); continue; }
+                if (ch == KEY_DOWN) { view.move_vertical(buf, cfg, 1); continue; }
+                if (ch == KEY_LEFT) { buf.move_left(); continue; }
+                if (ch == KEY_RIGHT) { buf.move_right(); continue; }
+                if (ch == KEY_HOME) { buf.move_line_start(); continue; }
+                if (ch == KEY_END) { buf.move_line_end(); continue; }
+                if (ch == KEY_PPAGE) { view.move_vertical(buf, cfg, -edit_h); continue; }
+                if (ch == KEY_NPAGE) { view.move_vertical(buf, cfg, edit_h); continue; }
+            }
             switch (ch) {
             case 6: {
                 std::string q;
@@ -551,16 +602,16 @@ int main(int argc, char** argv) {
             case '0': buf.move_line_start();break;
             case '$': buf.move_line_end();  break;
             case 'G': buf.move_file_end();  break;
-            case 'g': { int c2 = getch(); if (c2 == PASTE_BEGIN) ungetch(c2);
+            case 'g': { int c2 = getch(); if (c2 == PASTE_BEGIN || c2 >= FATE_CTRL_HOME) ungetch(c2);
                         else if (c2 == 'g') buf.move_file_start(); } break;
             case 'x': buf.push_undo(); buf.delete_char();    break;
-            case 'd': { int c2 = getch(); if (c2 == PASTE_BEGIN) ungetch(c2);
+            case 'd': { int c2 = getch(); if (c2 == PASTE_BEGIN || c2 >= FATE_CTRL_HOME) ungetch(c2);
                         else if (c2 == 'd') {
-                            buf.push_undo(); buf.cut_line(); } } break;
-            case 'y': { int c2 = getch(); if (c2 == PASTE_BEGIN) ungetch(c2);
+                            message = cut_text(buf); } } break;
+            case 'y': { int c2 = getch(); if (c2 == PASTE_BEGIN || c2 >= FATE_CTRL_HOME) ungetch(c2);
                         else if (c2 == 'y')
-                            buf.clipboard = buf.line(); } break;
-            case 'p': buf.push_undo(); buf.paste_clip();     break;
+                            message = copy_text(buf); } break;
+            case 'p': message = buf.paste_clip() ? "Pasted" : "Clipboard empty"; break;
             case 'u': message = buf.undo() ? "Undo" : "Nothing to undo"; break;
             case 18:  message = buf.redo() ? "Redo" : "Nothing to redo"; break;
             case 'n': if (g_last_search.empty()) message = "No previous search";
@@ -625,6 +676,8 @@ int main(int argc, char** argv) {
                             message = "Unknown syntax: " + name;
                         }
                     }
+                    else if (cmd == "indent") message = run_tool(buf, cfg, TextTool::Indent);
+                    else if (cmd == "unindent") message = run_tool(buf, cfg, TextTool::Unindent);
                     else if (cmd == "trim") message = run_tool(buf, cfg, TextTool::Trim);
                     else if (cmd == "detab") message = run_tool(buf, cfg, TextTool::Detab);
                     else if (cmd == "entab") message = run_tool(buf, cfg, TextTool::Entab);

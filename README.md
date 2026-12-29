@@ -58,16 +58,39 @@ Custom prefix (e.g. Homebrew or a Termux prefix):
 The build fails loudly if `nano/syntax/` is missing - the bundled .nanorc files
 are required.
 
-### Developer build
+### Developer build and packaging
 
-If you build from source as a developer or maintainer, `./build.sh` runs the
-whole flow in one shot on an up-to-date checkout: it bumps the version with
-SemVer Forge (`svf next --yes`), builds with `make`, and on success installs
-natively with `make install` (honoring `PREFIX`). If `svf` is not on your
-PATH, the version bump is skipped and the script still builds and installs.
-The script uses Bash and `tee` to show output and errors live and append them to
-`build.log` in the checkout on each run.
+Run `./build.sh` to choose an action interactively. It detects the Termux
+installation prefix and offers a native Termux package on that platform.
+The script does not clone, pull, install dependencies, or change the version
+by default.
 
+    ./build.sh --build
+    ./build.sh --install
+    ./build.sh --termux
+    ./build.sh --build --yes
+
+`--build` rebuilds the checkout binary, `--install` builds and installs
+under `PREFIX` (default `/usr/local`), and `--termux` builds a native
+`.deb` without installing it. `--package` selects the native packaging
+backend (currently Termux only). Each action asks for confirmation unless
+`--yes` is supplied. Non-interactive builds require an explicit action
+and `--yes`. Approved build output and errors are streamed live and appended
+to `build.log` using Bash and `tee`; a failed build returns a nonzero exit status.
+
+Termux packaging requires `termux-create-package` 0.12.0 or later
+and `dpkg` in addition to the normal build dependencies. The manifest
+is `packaging/termux.yaml`. The script stages the installation with
+`make install DESTDIR=...`, includes both license files, and produces
+`fate_VERSION_ARCH.deb` in the repository. The package uses the checkout's
+`VERSION` and the architecture reported by `dpkg`.
+
+    apt install "./fate_$(cat VERSION)_$(dpkg --print-architecture).deb"
+    dpkg -S "$PREFIX/bin/fate"
+
+Other packaging backends, including Arch PKGBUILD, are not yet provided.
+
+To explicitly request a version bump before a build, add `--bump-version`.
 Versioning is owned by SemVer Forge - the `VERSION` file is never bumped by
 hand: https://github.com/Zencore-ss/semver-forge
 
@@ -85,10 +108,12 @@ previous one. Use Ctrl-N/P if your terminal intercepts Alt+arrows.
 ## Keys
 
 The shortcut row follows the current mode and shows complete key labels
-that fit the terminal width. Use Ctrl-G for the shortcut guide.
+that fit the terminal width. Use Ctrl-G for the shortcut guide. Ctrl-Home
+and Ctrl-End jump to the beginning and end of the document in either mode
+when the terminal reports the modified keys.
 
 Insert mode:
-    ^S   Save          ^X   Exit          ^K   Cut line
+    ^S   Save          ^X   Exit          ^K   Cut text/line
     ^U   Paste         ^F   Find          F2   Config
     ^G   Help (any mode)
     Esc  Enter Normal
@@ -98,7 +123,7 @@ Normal mode:
     I    Insert at BOL o    Open below    O    Open above
     h j k l  Move      w b    Word jumps  0 $  Line ends
     gg   File start    G    File end      x    Delete char
-    dd   Cut line      yy   Copy line     p    Paste
+    dd   Cut text/line yy   Copy text/line p   Paste
     u    Undo          ^R   Redo
     ^S   Save          ^X   Exit          ^F   Find
     n    Next match    N    Previous match
@@ -110,7 +135,9 @@ Normal mode:
     :entab     Convert indentation to tabs (whole file)
     :detab     Expand all tabs to spaces (whole file)
     :trim      Remove trailing whitespace (whole file)
+    :indent / :unindent  Adjust current or marked lines
     :config  Open settings menu
+    :tools   Open tools menu
     :help    Key-binding cheat sheet
 
 Ctrl-S, `:w`, `:wq` and `:x` prompt for a filename in an unnamed buffer.
@@ -127,6 +154,43 @@ explicitly. Existing unreadable files are not opened as empty named buffers.
 For unsaved edits, Ctrl-X displays a warning. Press Ctrl-X again to
 discard, Ctrl-S to save and keep editing, or Esc to cancel.
 
+### Marking and clipboard
+
+In either mode, press Alt+A (or choose **Mark region** in Alt+T / F5
+Tools), then move the cursor to highlight text. The selection is the
+text between the anchor and cursor, including any crossed line separators.
+Use Alt+A again or Esc to clear the mark. Ctrl-Home/End and the arrow keys
+can extend the region. The mark and clipboard belong to the current buffer.
+
+- Alt+6 copies marked text, or the current line without a mark.
+- Ctrl-K cuts marked text or the current line; Normal mode dd does the same.
+- Normal mode yy copies marked text or the current line.
+- Alt+Delete deletes only marked text without changing the clipboard.
+  With no nonempty region, it does nothing.
+- Ctrl-U or Normal mode p pastes a marked-region clipboard at the cursor,
+  or a whole-line clipboard below the current line. Paste never implicitly
+  replaces a marked region.
+
+Ordinary typing (except Tab with a nonempty region), Backspace and Delete
+keep their usual behavior and clear the mark; use Alt+Delete to remove the entire marked region.
+Cut, copy and delete clear a nonempty mark; copy does not modify the file.
+A cut, delete or paste is one undoable edit. Region clipboard data retains
+its original line separators. Modifier shortcuts require terminal support.
+
+### Indentation
+
+Alt+I indents and Alt+U unindents the current line or all lines touched
+by a marked region in either mode. Tab also indents a nonempty marked
+region. Without a region, Tab retains its normal Insert-mode behavior.
+A region ending at the start of the next line excludes that next line.
+
+Indent adds one level (spaces or a tab according to Tab width and Tab
+key inserts). Unindent removes up to one tab stop of existing leading
+whitespace without deleting other text. The mark remains active and the
+cursor and anchor follow their original text. Indent and unindent are
+also available from Alt+T / F5 Tools and the Normal-mode commands
+`:indent` and `:unindent`. Each changed operation creates one undo step.
+
 ## Configuration
 
 Open settings with F2 or `:config`. Use Up/Down to select a row and
@@ -138,11 +202,17 @@ F2 and `:config` keep the most recent action's feedback visible when you
 return to the editor. Select Reload nanorc to refresh syntax definitions
 and see how many loaded.
 
-Select **Tools / Entab**, **Tools / Detab** or **Tools / Trim** and press
-Enter. Press **y** to apply the change to every line of the active buffer.
-Any other key cancels. Return to Normal mode with Esc and press **u** to
-undo. The equivalent colon commands apply without confirmation.
-These actions leave the file on disk untouched until you save.
+### Buffer tools
+
+Open Tools with Alt+T, F5 or `:tools` in Normal mode. Entab, Detab
+and Trim apply to every line of the current buffer, even if a region
+was marked. Indent and Unindent apply to marked lines or the current
+line. Select an editing tool and press Enter, then y to confirm; any
+other key cancels. Mark region starts or clears the mark without
+confirmation. Return to Normal mode with Esc (clear an active mark
+first) and press u to undo. Equivalent editing colon commands apply
+without confirmation. These actions leave the file on disk untouched
+until you save.
 
 ### Long lines
 
@@ -157,13 +227,15 @@ history untouched.
 **Hard wrap** works independently. Leave it off for display-only wrapping.
 After printable ASCII input (including `/`) or Tab, hard wrap checks the
 entire current line. If it exceeds the byte limit, FATE replaces the last
-eligible space or tab at or before the limit with a line break. The cursor stays at the edited location, moving to the new line only
-if it was beyond the split. Each input
-can split the line once. Pasting a line with Ctrl-U or `p` skips this check.
+eligible space or tab at or before the limit with a line break. The cursor
+stays at the edited location, moving to the new line only if it was beyond
+the split. Each input can split the line once. Internal clipboard paste and
+region indentation skip this check.
 
 External clipboard paste in Insert mode uses bracketed paste when the
 terminal supports it. The entire paste is inserted in one undo step;
-Tabs, spacing, UTF-8 bytes and LF/CRLF line endings are preserved. A lone
+tabs, spacing, literal escape text (such as `\n`), UTF-8 bytes and LF/CRLF
+line endings are preserved. A lone
 CR from the terminal is treated as a newline using the file's preferred
 separator. Auto-indent, tab expansion and hard wrap do not run on pasted
 text. Incomplete or larger-than-16-MiB pastes are rejected. Terminals that
@@ -211,9 +283,8 @@ source code is also GPL-3.0, so the entire repository is a single license.
   horizontal scrolling use terminal cells, including tab stops. Combining
   characters and wide glyphs clipped at a viewport boundary use placeholders;
   full grapheme editing is not yet supported.
-- Help and Settings respond to resizing, but text can still clip in very
-  small terminals. Enlarge the terminal or hide the on-screen keyboard.
-  Settings and Help require at least 32 columns by 8 rows.
+- Help, Settings and Tools respond to resizing. All require at least
+  32 columns by 8 rows; enlarge the terminal or hide the on-screen keyboard.
 - Hard wrap counts bytes and leaves lines without a suitable break point long.
 - Search has no replace. Use Ctrl-F or `:/pattern` and repeat with n/N.
 - Files load in full. Undo stores full snapshots and can leave a buffer

@@ -67,15 +67,26 @@ void show_help() {
         "INSERT mode (default):",
         "  ^S              Save",
         "  ^X              Close buffer (^X again discards edits)",
-        "  ^K              Cut line",
-        "  ^U              Paste line",
+        "  ^K              Cut marked text or current line",
+        "  ^U              Paste region at cursor or line below",
+        "  Alt+A           Start or clear marking (both modes)",
+        "  Alt+6           Copy marked text or current line",
+        "  Alt+Delete      Delete marked text (no change without a region)",
+        "  Alt+I / Alt+U   Indent / unindent marked lines or current line",
+        "  Tab             Indent marked lines; otherwise ordinary Tab",
         "  ^F              Search",
         "  ^G              This help (any mode)",
         "  Alt+C / F2      Settings (any mode)",
         "  Alt+T / F5      Buffer tools (any mode)",
         "  Alt+C > Soft wrap  Wrap the display without editing the file",
-        "  Esc             Enter NORMAL mode",
-        "  Tab             Insert spaces or a tab, per settings",
+        "  Esc             Clear mark, otherwise enter NORMAL mode",
+        "  Arrows          Move cursor",
+        "  Home/End        Line start/end",
+        "  PgUp/PgDn       Move by page",
+        "  Backspace/Del   Delete one character or join lines",
+        "  Ctrl+Home/End   File start/end (both modes)",
+        "  Clipboard paste  Literal text in one undo step (bracketed paste)",
+        "  Paste ignores auto-indent, tab expansion and hard wrap.",
         "",
         "NORMAL mode (after Esc):",
         "  i a A I o O     Enter INSERT mode",
@@ -84,9 +95,10 @@ void show_help() {
         "  0 $             Line start / end",
         "  gg G            File start / end",
         "  x               Delete character",
-        "  dd              Cut line",
-        "  yy              Copy line",
-        "  p               Paste line",
+        "  dd              Cut marked text or current line",
+        "  yy              Copy marked text or current line",
+        "  p               Paste region or line",
+        "  ^K ^U           Cut / paste (as in Insert mode)",
         "  u               Undo",
         "  ^R              Redo",
         "  ^S ^X ^F        Save / Exit / Search (work here too)",
@@ -104,8 +116,10 @@ void show_help() {
         "  :entab          Convert indentation to tabs",
         "  :detab          Expand every tab to spaces",
         "  :trim           Remove trailing whitespace",
+        "  :indent/:unindent  Indent/unindent marked lines or current line",
         "  :config         Settings menu",
-        "  :tools          Choose a tool, Enter then y to apply",
+        "  :tools          Tools: Enter then y to apply edits",
+        "  Tools > Mark region  Start or clear the mark (no confirmation)",
         "  :help           This help",
         "",
         "Buffers (fate file1 file2 ...):",
@@ -115,7 +129,8 @@ void show_help() {
         "  ^X  :q          Close current buffer (quit on the last)",
         "",
         "q or Esc closes help. j/k or Up/Down scroll vertically.",
-        "PgUp/PgDn move by page. Ctrl-C cancels.",
+        "PgUp/PgDn move by page. Home/End jump to top/bottom.",
+        "Ctrl-C closes Help, Settings, Tools, and cancels prompts.",
     };
 
     int top = 0;
@@ -230,19 +245,24 @@ int Menu::read_key(const char* title, const char* hints, bool confirming) {
     }
 }
 
-std::optional<TextTool> choose_tool(std::string& message) {
+std::optional<TextTool> choose_tool(std::string& message, bool marking) {
     PageCursor cursor;
     Menu menu{{
         {"Entab", "Convert indentation to tabs in the entire current buffer."},
         {"Detab", "Expand every tab to spaces in the entire current buffer."},
         {"Trim", "Remove trailing spaces and tabs from the entire current buffer."},
+        {marking ? "Clear mark" : "Mark region",
+         "Anchor a region at the cursor, then move to select text. Select again or press Esc to clear."},
+        {"Indent", "Indent marked lines, or the current line, by one configured tab width. Alt+I."},
+        {"Unindent", "Remove up to one tab width of leading whitespace from marked lines or the current line. Alt+U."},
     }};
-    constexpr TextTool tools[] = {TextTool::Entab, TextTool::Detab, TextTool::Trim};
+    constexpr TextTool tools[] = {TextTool::Entab, TextTool::Detab, TextTool::Trim, TextTool::MarkRegion, TextTool::Indent, TextTool::Unindent};
     for (;;) {
         const int ch = menu.read_key(" FATE  /  Tools", " Arrows  Enter select  Esc back");
         if (ch == ERR || close_key(ch)) return std::nullopt;
         if (ch != '\n' && ch != KEY_ENTER && ch != '\r') continue;
 
+        if (tools[menu.selected] == TextTool::MarkRegion) return TextTool::MarkRegion;
         menu.feedback.clear();
         const int answer = menu.read_key(" FATE  /  Tools", " Apply? y yes  other key cancel", true);
         if (answer == 'y' || answer == 'Y') return tools[menu.selected];
