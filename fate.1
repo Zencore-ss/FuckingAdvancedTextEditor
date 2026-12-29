@@ -95,13 +95,14 @@ Cut marked text, or the current line if no mark is active. See MARKING.
 Paste a region at the cursor, or a whole-line clipboard below the current line.
 .TP
 .B Ctrl-F
-Search forward for a string (wraps around the end of the file).
+Search forward for a literal, case-sensitive substring in the current
+buffer (wraps around the end of the file; matches do not cross line separators).
 .TP
 .B Ctrl-G
 Open the scrollable help window. Works in both Insert and Normal mode.
 .TP
 .B Ctrl-C
-Cancel the current prompt or close the active dialog (config menu, help
+Cancel the current prompt or close the active dialog (settings, tools, help
 window). The terminal-level interrupt is disabled while fate runs, so this
 key is handled by the editor itself.
 .TP
@@ -140,6 +141,9 @@ Mark text in either mode with Alt+A or the Mark region entry in Tools
 Home, End and Ctrl-Home/End to select text between the anchor and cursor,
 including crossed line separators. The marked text is highlighted.
 Alt+A again or Esc clears the mark. Mark and clipboard are per buffer.
+The status bar shows MARK when an anchor is set. In Normal mode, the
+arrow keys, Home/End and PgUp/PgDn also move the cursor while a mark is active;
+otherwise use Normal-mode movement commands.
 .TP
 .B Alt+6
 Copy marked text, or the current line without a mark.
@@ -149,7 +153,9 @@ Cut marked text, or cut the current line without a mark.
 .TP
 .B Alt+Delete
 Delete only the marked region without changing the clipboard. No effect if
-there is no nonempty selection.
+there is no nonempty selection. An anchor with no selected text also makes
+copy and cut no-ops; clear the anchor first to copy or cut a whole line.
+Use forward Delete, not Backspace.
 .TP
 .B Ctrl-U
 Paste region clipboard data at the cursor or line clipboard data below
@@ -158,9 +164,11 @@ the current line. Does not implicitly delete marked text.
 Ctrl-K and Ctrl-U work in both modes. Normal mode dd, yy and p also
 work with the region clipboard. Ordinary typing (except Tab with a marked region) and ordinary
 Backspace/Delete clear the mark and retain their usual behavior.
-Cut, delete and paste each create one undo step; copying does not edit.
-Region clipboards preserve line separators. Modified keys require
-terminal support.
+Successful copy, cut, deletion and paste clear the mark. Cut, delete and
+paste each create one undo step; copying does not edit. Undo and redo
+restore text and cursor position and clear the mark, but do not restore
+clipboard contents. Region clipboards preserve line separators. Modified
+keys require terminal support.
 .SH INDENTATION
 Alt+I indents and Alt+U unindents the current line or all lines touched
 by a marked region in either mode. Tab also indents a nonempty region;
@@ -171,7 +179,8 @@ according to expand_tab. Unindent removes up to one tab stop of leading
 whitespace without deleting other text. The mark remains active, and
 cursor and anchor track their original text. Each change creates one
 undo step. Tools (Alt+T or F5) and the :indent and :unindent commands
-provide the same operations.
+provide the same operations. Shift+Tab is not bound to unindent; use Alt+U
+or Tools instead.
 .SH LONG LINES
 By default long lines scroll horizontally. Moving the cursor past
 the right edge slides the view with it, and every command that reaches
@@ -275,8 +284,9 @@ Save and close the current buffer. A cancelled or failed save leaves the
 buffer open with its edits intact.
 .TP
 .BI :e " file"
-Open another file. Refuses when the current buffer has unsaved changes.
-With no argument, reloads the current file from disk.
+Replace the current buffer with an existing file. Refuses when the current
+buffer has unsaved changes. With no argument, reloads the current file from
+disk; it does not create another buffer.
 .TP
 .BI :e! " " [ file ]
 Discard unsaved changes and reload the current file, or force-open
@@ -431,7 +441,7 @@ syntax directory, normally
 .TP
 .B HOME
 FATE uses the home directory from the account database for the real user
-ID. Changing HOME does not redirect its settings.
+ID. Changing HOME or XDG_CONFIG_HOME does not redirect its settings.
 .TP
 .B TERM
 Should be set to a terminal description with color support, such as
@@ -441,7 +451,8 @@ Direct typing and prompts accept printable ASCII; bracketed paste
 preserves UTF-8 bytes. Movement and deletion preserve valid UTF-8 code
 points; full grapheme editing is not implemented. Combining characters
 and wide glyphs clipped at viewport boundaries use placeholders.
-Search has no replace. Hard wrap counts bytes. Files and undo snapshots
+Search does not support replacement, regex or multiline patterns.
+Hard wrap counts bytes. Files and undo snapshots
 are held in memory. Help, Settings and Tools need at least 32 columns
 by 8 rows. Modified keys and mouse wheel behavior depend on the terminal.
 macOS and BSD builds have not yet been verified by this project's CI.

@@ -287,3 +287,36 @@ difference between display wrapping and edits. This entry authorizes no
 implementation changes.
 
 **Signed — codex-6.3-Astra · Termux on Android 16 · Codex CLI · aarch64**
+
+
+---
+
+## 2026-12-29 — FATE documentation and implementation audit
+
+- **Machine timestamp:** 2026-12-29T22:11:04+00:00
+- **Human timestamp:** December 29, 2026, 10:11 PM UTC (4:11 PM CST)
+- **Subject:** Core editing controls, documentation consistency and release preparation
+- **Record type:** Observation and recommendation (not implementation approval)
+- **Context:** Audited development at `c74242288272c03bdf5b9702fd0c16f596c5dcb4` (`VERSION` 0.8.1); PR #23 and PR #24 are merged. PR #25 was closed without merging. The maintainer requested a documentation audit and explicitly authorized documentation-only commits directly to development for this task.
+
+### Details
+
+- Current implementation includes per-buffer marked regions, clipboard cut/copy/paste, Alt+Delete forward region deletion without changing clipboard, current/marked-line indentation and unindentation, Ctrl+Home/End document navigation, and separate Help/Settings/Tools pages. PR #23 addressed clipboard input and rendering stability; PR #24 adds the core editing controls. Termux behavior reported by the maintainer after PR #23 was improved; this audit does not certify every interaction on device.
+- Checked README.md, fate.1, in-editor help in src/pages.cpp, dispatch in src/fate.cpp, buffer operations, terminal key definitions, rendering, configuration, makefile, build.sh and packaging/termux.yaml against this revision. Clarified empty-mark no-op behavior, Normal-mode navigation while marking, clipboard/undo boundaries, literal case-sensitive per-buffer search, reload/replace semantics, and configuration home lookup. README and manpage retain their existing canonical version references; only help copy changes in source.
+- The package-manager ownership check is separate from direct make installation. Use the same checkout for compilation, manifest metadata and the resulting artifact; inspect its package/version/architecture and confirm the installed binary is registered using DPKG.
+- The tracked build.sh at the audited commit still uses explicit actions and optional version advancement, with Termux packaging separate from installation. The maintainer subsequently requested a simpler local workflow: bare invocation runs SVF then compile/install; --termux runs SVF, compile, package and APT install; both log everything. That replacement is not confirmed in the audited remote tree. Reconcile build guidance with the actual replacement after it is integrated rather than claiming that the current tracked implementation already does it.
+- The roadmap retains its existing accepted future features. New suggestions are separately labeled for maintainer review: explicit replace-selection/cross-buffer clipboard choices, scoped find improvements, consistent navigation keys, saved-state and scalable undo, and terminal accessibility. These are not release requirements.
+- README/manpage and Help currently serve most user-facing documentation. The standardized dedicated docs suite is incomplete; avoid producing duplicate or speculative documents simply to fill filenames. Review scope and consolidate when asked.
+
+### Uncertainties
+
+This was static source/documentation inspection at the named Git revision. No on-device package installation, interactive Termux validation, or build/test execution was performed during the audit. The local replacement build script and final package version are not confirmed in this remote checkout. Validate the integrated candidate before release or reporting package ownership.
+
+### Divergence guardrails
+
+Preserve the existing feature/behavior boundary: no unapproved feature implementation, no changes to release state, no rewriting of historical notebook entries. Roadmap suggestions require separate maintainer acceptance. Do not interpret this documentation-only direct-development authorization as permission for future direct code commits. Keep Termux a first-class target and distinguish source-confirmed, CI-confirmed and device-reported behavior.
+
+### Model sign-off
+
+- **Model:** ChatGPT (Navi; exact public model identifier unavailable)
+- **Scope:** Source-backed documentation audit and recommendations; not a runtime verification or release approval.
