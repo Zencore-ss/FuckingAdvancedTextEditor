@@ -1,31 +1,22 @@
-#!/bin/sh
-# build.sh - version, build, and install fate from the current checkout.
-# Assumes the repository is already fresh and up to date: no clone, no pull.
-#
-# 1. If SemVer Forge (svf) is on PATH, bump the version with `svf next --yes`.
-# 2. Build with make.
-# 3. On success, install natively with `make install` (PREFIX, default
-#    /usr/local, is honored from the environment).
+#!/usr/bin/env bash
+set -euo pipefail
 
-set -u
+cd "$(dirname "$0")"
 
-cd "$(dirname "$0")" || exit 1
+case "$#:${1:-}" in
+    0:|1:--termux) ;;
+    *) echo "Usage: $0 [--termux]" >&2; exit 2 ;;
+esac
 
-if command -v svf >/dev/null 2>&1; then
-    echo "==> svf next --yes"
-    if ! svf next --yes; then
-        echo "warning: svf next failed; building without a version bump" >&2
+{
+    svf next --yes
+    svf sync --yes
+
+    if [[ "${1:-}" == "--termux" ]]; then
+        make -B fate FATE_SYNTAX_DIR="$PREFIX/share/fate/syntax"
+        termux-create-package packaging/termux.yaml
+        apt-get install --reinstall -y "./fate_$(cat VERSION)_$(dpkg --print-architecture).deb"
+    else
+        make install
     fi
-else
-    echo "==> svf not found; skipping version bump" >&2
-    echo "   SemVer Forge: https://github.com/Zencore-ss/semver-forge" >&2
-fi
-
-echo "==> make install"
-if [ -n "${PREFIX:-}" ]; then
-    make PREFIX="$PREFIX" install || exit 1
-else
-    make install || exit 1
-fi
-
-echo "==> done: fate installed${PREFIX:+ to $PREFIX}"
+} 2>&1 | tee -a build.log

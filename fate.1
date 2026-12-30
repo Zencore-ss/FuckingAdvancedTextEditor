@@ -1,4 +1,4 @@
-.TH FATE 1 "2026-12-15" "fate 0.1.0" "User Commands"
+.TH FATE 1 "2026-12-15" "fate 0.9.0" "User Commands"
 .SH NAME
 fate \- terminal text editor, a hybrid of nano's approachability and vi's modal editing
 .SH SYNOPSIS
@@ -14,7 +14,7 @@ word motions, line operations, and
 .B :wq
 style commands.
 .PP
-Syntax highlighting is nanorc-compatible: fate loads the bundled
+Syntax highlighting supports a subset of nanorc directives: fate loads the bundled
 .I .nanorc
 files copied verbatim from GNU nano, remapped onto a cohesive
 Catppuccin Mocha-inspired palette. No external nano installation is
@@ -40,16 +40,18 @@ or
 itself (sorted), so quoted patterns like
 .B "*/*"
 work too. Directories among the arguments are skipped. A file that does
-not exist or cannot be read becomes a new empty buffer with that name,
-written on the first save. Every file is loaded fully into memory at
+not exist becomes a new empty buffer with that name,
+written on the first save. Existing unreadable files are skipped with an error.
+Every file is loaded fully into memory at
 startup; opening very large sets of files costs proportional memory.
 .SH BUFFERS
 When more than one file is open, the status bar shows the current buffer
 as
 .BI [ i / N ] .
 .TP
-.B F3 / F4
-Move to the next / previous buffer (wraps around). Each buffer keeps its
+.B Alt+Right / Alt+Left
+Move to the next / previous buffer in either mode (wraps around).
+Ctrl-N / Ctrl-P and F3 / F4 do the same. Each buffer keeps its
 own cursor position, scroll state, undo history, and clipboard.
 .TP
 .BR :n " / " :prev
@@ -75,6 +77,10 @@ in the same directory. An existing temporary file blocks the save.
 FATE replaces the destination only after writing and closing the temporary
 file successfully. New files start with owner-only access. When replacing
 a regular file, FATE preserves its read, write and execute permission bits.
+Existing LF and CRLF separators (including mixed endings) and final newlines
+are retained. New line breaks use the first existing separator type, or LF.
+Saves to symbolic links or files with multiple hard links are refused
+to prevent replacing filesystem links. Open a regular, singly linked target.
 .TP
 .B Ctrl-X
 Close the current buffer and move to the next one; on the last buffer it
@@ -83,34 +89,41 @@ exits. If the buffer has unsaved changes, a second
 closes it without saving.
 .TP
 .B Ctrl-K
-Cut the current line into the clipboard.
+Cut marked text, or the current line if no mark is active. See MARKING.
 .TP
 .B Ctrl-U
-Paste the clipboard below the current line.
+Paste a region at the cursor, or a whole-line clipboard below the current line.
 .TP
 .B Ctrl-F
-Search forward for a string (wraps around the end of the file).
+Search forward for a literal, case-sensitive substring in the current
+buffer (wraps around the end of the file; matches do not cross line separators).
 .TP
 .B Ctrl-G
 Open the scrollable help window. Works in both Insert and Normal mode.
 .TP
 .B Ctrl-C
-Cancel the current prompt or close the active dialog (config menu, help
+Cancel the current prompt or close the active dialog (settings, tools, help
 window). The terminal-level interrupt is disabled while fate runs, so this
 key is handled by the editor itself.
 .TP
-.B F2
-Open the settings menu in either mode. The last action's feedback remains
-visible after closing. Use Reload nanorc to refresh the syntax list.
-The Tools entries run :entab, :detab or :trim on the current buffer.
-Press Enter, then y to apply. Any other key cancels. Press u in Normal
-mode to undo a change.
+.B F2 / Alt+C
+Open the settings menu in either mode. Up/Down select; Left/Right change
+widths or syntax; Enter toggles or applies actions. Settings apply
+immediately. The last action's feedback remains visible after closing.
+Use Reload nanorc to refresh the syntax list.
+.TP
+.B F5 / Alt+T
+Open the Tools menu in either mode. Entab, Detab and Trim apply to the
+entire buffer. Indent and Unindent apply to the current line or marked
+lines. Press Enter, then y to apply a text edit; any other key cancels.
+Mark region starts or clears the mark immediately. Undo with u in Normal
+mode. The :tools command opens the same menu.
 .TP
 .B Esc
-Enter Normal mode.
+Clear a mark if active; otherwise enter Normal mode.
 .TP
 .B Tab
-Insert spaces according to
+Indent a marked region, otherwise insert spaces according to
 .IR tab_width ,
 or a literal tab character when
 .B expand_tab
@@ -118,6 +131,56 @@ is 0.
 .TP
 .B Arrows, Home, End, PgUp, PgDn, Backspace, Delete
 Standard cursor and editing behavior.
+.TP
+.B Ctrl-Home / Ctrl-End
+Jump to the start or end of the document in either mode when the terminal
+reports the modified keys.
+.SH MARKING
+Mark text in either mode with Alt+A or the Mark region entry in Tools
+(Alt+T or F5). Move the cursor with the normal movement keys or arrows,
+Home, End and Ctrl-Home/End to select text between the anchor and cursor,
+including crossed line separators. The marked text is highlighted.
+Alt+A again or Esc clears the mark. Mark and clipboard are per buffer.
+The status bar shows MARK when an anchor is set. In Normal mode, the
+arrow keys, Home/End and PgUp/PgDn also move the cursor while a mark is active;
+otherwise use Normal-mode movement commands.
+.TP
+.B Alt+6
+Copy marked text, or the current line without a mark.
+.TP
+.B Ctrl-K
+Cut marked text, or cut the current line without a mark.
+.TP
+.B Alt+Delete
+Delete only the marked region without changing the clipboard. No effect if
+there is no nonempty selection. An anchor with no selected text also makes
+copy and cut no-ops; clear the anchor first to copy or cut a whole line.
+Use forward Delete, not Backspace.
+.TP
+.B Ctrl-U
+Paste region clipboard data at the cursor or line clipboard data below
+the current line. Does not implicitly delete marked text.
+.PP
+Ctrl-K and Ctrl-U work in both modes. Normal mode dd, yy and p also
+work with the region clipboard. Ordinary typing (except Tab with a marked region) and ordinary
+Backspace/Delete clear the mark and retain their usual behavior.
+Successful copy, cut, deletion and paste clear the mark. Cut, delete and
+paste each create one undo step; copying does not edit. Undo and redo
+restore text and cursor position and clear the mark, but do not restore
+clipboard contents. Region clipboards preserve line separators. Modified
+keys require terminal support.
+.SH INDENTATION
+Alt+I indents and Alt+U unindents the current line or all lines touched
+by a marked region in either mode. Tab also indents a nonempty region;
+without one it retains its normal Insert-mode behavior.
+A selection ending at column zero excludes that line.
+Indent adds one configured tab width of spaces or one literal tab,
+according to expand_tab. Unindent removes up to one tab stop of leading
+whitespace without deleting other text. The mark remains active, and
+cursor and anchor track their original text. Each change creates one
+undo step. Tools (Alt+T or F5) and the :indent and :unindent commands
+provide the same operations. Shift+Tab is not bound to unindent; use Alt+U
+or Tools instead.
 .SH LONG LINES
 By default long lines scroll horizontally. Moving the cursor past
 the right edge slides the view with it, and every command that reaches
@@ -129,13 +192,23 @@ Turn on Soft wrap in F2 to continue long lines on additional rows without
 editing the file. Line numbers appear only on the first row of a line.
 Up/Down, j/k, PgUp/PgDn and the mouse wheel move by screen rows.
 Clicks on continuation rows position the cursor on the source line.
-The status bar shows the source line and byte column.
+The status bar shows the source line and byte column. Cursor placement
+uses terminal cells in both wrapping modes. Valid UTF-8 code points are
+kept intact when moving or deleting; combining and clipped wide glyphs
+may appear as placeholders.
 .PP
 Hard wrap works independently. When enabled, it inserts line breaks as
 you type at the last space or tab within
 .IR text_width .
+The cursor moves to the new line only when it was beyond the split.
 Lines without a break point stay long. Hard wrap counts bytes.
 Leave hard wrap off for display-only wrapping.
+.PP
+When the terminal supports bracketed paste, external clipboard text is
+inserted in Insert mode as one undoable operation without automatic
+indentation, tab expansion, or hard wrapping. UTF-8 bytes and LF/CRLF
+separators are preserved; a lone CR becomes the preferred separator.
+Incomplete or larger-than-16-MiB pastes are rejected.
 .SH NORMAL MODE
 Enter with
 .BR Esc .
@@ -171,13 +244,13 @@ Move to file start, file end.
 Delete the character under the cursor.
 .TP
 .B dd
-Cut the current line.
+Cut marked text or the current line.
 .TP
 .B yy
-Copy (yank) the current line into the clipboard.
+Copy marked text or the current line into the clipboard.
 .TP
 .B p
-Paste the clipboard below the current line.
+Paste a region at the cursor, or a whole-line clipboard below the current line.
 .TP
 .B u
 Undo. Full-snapshot history, capped at 1000 changes.
@@ -211,8 +284,9 @@ Save and close the current buffer. A cancelled or failed save leaves the
 buffer open with its edits intact.
 .TP
 .BI :e " file"
-Open another file. Refuses when the current buffer has unsaved changes.
-With no argument, reloads the current file from disk.
+Replace the current buffer with an existing file. Refuses when the current
+buffer has unsaved changes. With no argument, reloads the current file from
+disk; it does not create another buffer.
 .TP
 .BI :e! " " [ file ]
 Discard unsaved changes and reload the current file, or force-open
@@ -244,8 +318,14 @@ remainder with spaces) using
 Each of the three whitespace commands creates one undo step when it
 changes the buffer. A command with no changes leaves the undo history intact.
 .TP
+.BR :indent " / " :unindent
+Indent or unindent the current line or marked lines; see INDENTATION.
+.TP
 .B :config
 Open the settings menu.
+.TP
+.B :tools
+Open the Tools menu, also available via Alt+T or F5.
 .TP
 .B :help
 Open the key-binding cheat sheet. Entries wrap when the terminal changes
@@ -288,8 +368,8 @@ normal exit. Each line is
 .IB key " " value :
 .TP
 .B tab_width
-Integer from 1 to 16. Number of spaces inserted by Tab and rendered per
-tab character. Default: 4.
+Integer from 1 to 16. Number of spaces inserted by an expanded Tab,
+width of display tab stops, and indentation step. Default: 4.
 .TP
 .B line_numbers
 0 or 1. Show the line-number gutter. Default: 1.
@@ -310,12 +390,12 @@ spaces; when 0, it inserts a literal tab character.
 the buffer. Default: 0.
 .TP
 .B hard_wrap
-0 or 1. When 1, lines are broken at the last space before
+0 or 1. When 1, lines are broken at the last space or tab at or before
 .I text_width
 while typing. Default: 0.
 .TP
 .B text_width
-Integer from 8 to 512. Column limit used by
+Integer from 8 to 512. Byte limit used by
 .BR hard_wrap .
 Default: 80.
 .TP
@@ -339,12 +419,14 @@ on Termux or
 .B /usr/local/share/fate/syntax
 for the default desktop prefix.
 .PP
-Unknown keys and malformed values are ignored; the built-in defaults
-apply to anything missing.
+Unknown keys are ignored; absent settings retain their built-in defaults.
+Numeric widths are clamped to their stated ranges. Boolean values use zero
+for off and nonzero integers for on.
 .SH FILES
 .TP
 .I ~/.config/fate/fate.conf
-User configuration, written by Save settings and on normal exit.
+User configuration. Changes apply immediately and are written by Save
+settings or on normal exit. Write failures are reported.
 .TP
 .IR <syntax dir> /*.nanorc
 Syntax definitions copied verbatim from GNU nano (GPL-3.0), loaded via
@@ -359,16 +441,36 @@ syntax directory, normally
 .TP
 .B HOME
 FATE uses the home directory from the account database for the real user
-ID. Changing HOME does not redirect its settings.
+ID. Changing HOME or XDG_CONFIG_HOME does not redirect its settings.
 .TP
 .B TERM
 Should be set to a terminal description with color support, such as
 .IR xterm-256color .
+.SH BUILD AND INSTALLATION
+From the source checkout, run
+.B ./build.sh
+to synchronize the version with SemVer Forge, compile, and install directly.
+On Termux,
+.B ./build.sh \-\-termux
+synchronizes the version, compiles, creates the Debian package in the
+repository, and installs it with APT. Both commands run
+.B svf next \-\-yes
+and
+.B svf sync \-\-yes
+before compilation. This can update the configured version targets,
+changelog, and versioning baseline. Build output and errors are appended to
+.IR build.log .
+Direct installation is not package-manager registration.
 .SH LIMITATIONS
-Cursor movement is byte-based, so wide CJK characters may cause cursor
-drift. Search has no replace. Very large files are slow. macOS and BSD
-builds have not yet been verified by this project's CI. Mouse wheel
-behavior depends on the terminal's mouse protocol.
+Direct typing and prompts accept printable ASCII; bracketed paste
+preserves UTF-8 bytes. Movement and deletion preserve valid UTF-8 code
+points; full grapheme editing is not implemented. Combining characters
+and wide glyphs clipped at viewport boundaries use placeholders.
+Search does not support replacement, regex or multiline patterns.
+Hard wrap counts bytes. Files and undo snapshots
+are held in memory. Help, Settings and Tools need at least 32 columns
+by 8 rows. Modified keys and mouse wheel behavior depend on the terminal.
+macOS and BSD builds have not yet been verified by this project's CI.
 .SH EXIT STATUS
 .B fate
 exits 0 after a normal quit.
@@ -384,4 +486,4 @@ license; see
 or the LICENSE file in the source repository.
 .SH AUTHORS
 fate is developed by Zenrich Shadowstep (Zencore-ss).
-This manual page documents observed behavior as of fate 0.1.0.
+This manual page documents observed behavior as of fate 0.9.0.

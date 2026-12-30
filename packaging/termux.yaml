@@ -1,0 +1,32 @@
+# Version is synchronized by SemVer Forge; Architecture specifies the package target.
+control:
+  Package: fate
+  Version: 0.9.0
+  Architecture: aarch64
+  Maintainer: Zencore-ss <admin@zencore-ss.com>
+  Section: editors
+  Priority: optional
+  Depends: ncurses, libc++
+  Homepage: https://github.com/Zencore-ss/FuckingAdvancedTextEditor
+  Description: FATE - a modal terminal text editor
+
+data_files:
+  bin/fate:
+    source: fate
+    perm: "755"
+
+  share/man/man1/fate.1:
+    source: fate.1
+    perm: "644"
+
+  share/fate/syntax:
+    source: nano/syntax
+    source_recurse: true
+
+  share/doc/fate/LICENSE:
+    source: LICENSE
+    perm: "644"
+
+  share/doc/fate/nano-LICENSE:
+    source: nano/LICENSE
+    perm: "644"

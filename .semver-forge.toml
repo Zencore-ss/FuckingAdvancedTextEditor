@@ -10,7 +10,7 @@ source = { type = "text", file = "VERSION" }
 
 [git]
 tag_prefix = "v"
-baseline = "7a34e3f4e2e770437a7af52250677f44d1272c41"
+baseline = "c74242288272c03bdf5b9702fd0c16f596c5dcb4"
 require_clean = true
 unknown_commit = "ignore"
 merge_commits = "ignore"
@@ -30,5 +30,5 @@ revert = "patch"
 targets = [
   { type = "text-pattern", file = "fate.1", pattern = '"fate {version}"' },
   { type = "text-pattern", file = "fate.1", pattern = "as of fate {version}." },
+	{ type = "yaml", file = "packaging/termux.yaml", key = "control.Version"}, 
 ]
-

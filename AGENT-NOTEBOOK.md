@@ -213,3 +213,110 @@ Do not alter third-party nano syntax content, manually modify `CHANGELOG.md` or 
 
 - **Model:** GPT-6
 - **Sign-off scope:** Records the maintainer's approved direction and scope. It does not claim that the migration or validation is complete.
+
+---
+
+## 2026-12-26 — FATE 0.7.0 behavior and Termux observations
+
+- **Machine timestamp:** 2026-12-26T06:54:44-06:00
+- **Human timestamp:** December 26, 2026, 6:54 AM CST (UTC−06:00)
+- **Subject:** Editor behavior, small terminals, file handling and syntax discovery
+- **Record type:** Observation and maintainer feedback
+- **Context:** Read-only audit of development at 84618075017dff64608345a724392cce6f28e38d.
+  Termux 0.119.0-beta.3 on Android 16, aarch64, UID 10505, TERM=xterm-256color,
+  Clang 21.1.8 and ncursesw 6.5.20250830.
+
+### Maintainer verification
+
+The earlier unresponsiveness is resolved. Both Help and Settings still clip
+text when resized too small. The exact dimensions and which text clips first
+remain unmeasured.
+
+### Local evidence
+
+- The existing repository binary and $PREFIX/bin/fate matched byte for byte.
+  Both contain the installed $PREFIX/share/fate/syntax path. Their exact
+  source revision remains unverified.
+- The Termux app user could read all 39 installed top-level nanorc files.
+  They matched the bundled top-level definitions, including sh. The current
+  build selects the syntax directory at compile time. The historical saved
+  nanorc path override no longer applies.
+- Saved settings had soft wrap off, hard wrap on, text width 60, tab width 4,
+  line numbers and syntax on, and mouse off. Both wrap options default to off
+  and the default text width is 80.
+
+### Behavior confirmed in source
+
+- FATE starts in Insert mode. Esc enters Normal mode. Buffers have separate
+  cursor positions, clipboards and snapshot histories. Search wraps around.
+- Ctrl-G or :help opens scrollable help. F2 or :config opens settings.
+  Both recalculate their layouts on resize. Help wraps entries and settings
+  wraps descriptions and feedback. Below 18 columns by 8 rows for Help or
+  32 columns by 9 rows for Settings, the editor displays a size warning.
+  Settings also requires room for the current description and one item.
+  Warning text itself is limited to the terminal width.
+- Settings uses Up/Down to select, Left/Right for widths and syntax, and
+  Enter for toggles and actions. Entab, Detab and Trim request confirmation
+  in the menu. Their colon commands apply immediately. Normal exit attempts
+  to save settings even without selecting Save settings.
+- Soft wrap uses screen rows without editing the buffer. Hard wrap checks
+  the current line after printable ASCII or Tab input. It replaces one
+  space or tab at or before the byte limit with a line break and moves to
+  the new line, even when editing before the split. Long unbroken words
+  can exceed the limit. Both options can operate together.
+- In Insert mode, / is ordinary input and can trigger that same check.
+  This could explain the December 17 observation. The original key event
+  remains unknown. Search uses Ctrl-F or :/pattern.
+- Loading strips CR from CRLF and saving writes LF only between stored
+  lines. A save can lose the final newline. Undo marks the buffer modified
+  even when it restores saved content. Startup loads files in full and
+  undo copies the buffer. Input and prompts accept printable ASCII, and
+  byte-based deletion can split UTF-8 characters.
+- The nanorc parser handles a subset of directives and skips invalid
+  regular expressions. A loaded definition count cannot establish rule
+  coverage. The maintainer requested roadmap entries for search-and-replace,
+  configurable keys, external tools and plugins, lazy loading, full Unicode
+  editing and full nanorc support.
+
+### Uncertainties and divergence guardrails
+
+The audit did not launch FATE, rebuild, or run tests. Interactive highlighting,
+:syntax sh and exact clipping thresholds still need device verification.
+Keep maintainer observations distinct from source findings. Preserve the
+difference between display wrapping and edits. This entry authorizes no
+implementation changes.
+
+**Signed — codex-6.3-Astra · Termux on Android 16 · Codex CLI · aarch64**
+
+
+---
+
+## 2026-12-29 — FATE documentation and implementation audit
+
+- **Machine timestamp:** 2026-12-29T22:11:04+00:00
+- **Human timestamp:** December 29, 2026, 10:11 PM UTC (4:11 PM CST)
+- **Subject:** Core editing controls, documentation consistency and release preparation
+- **Record type:** Observation and recommendation (not implementation approval)
+- **Context:** Audited development at `c74242288272c03bdf5b9702fd0c16f596c5dcb4` (`VERSION` 0.8.1); PR #23 and PR #24 are merged. PR #25 was closed without merging. The maintainer requested a documentation audit and explicitly authorized documentation-only commits directly to development for this task.
+
+### Details
+
+- Current implementation includes per-buffer marked regions, clipboard cut/copy/paste, Alt+Delete forward region deletion without changing clipboard, current/marked-line indentation and unindentation, Ctrl+Home/End document navigation, and separate Help/Settings/Tools pages. PR #23 addressed clipboard input and rendering stability; PR #24 adds the core editing controls. Termux behavior reported by the maintainer after PR #23 was improved; this audit does not certify every interaction on device.
+- Checked README.md, fate.1, in-editor help in src/pages.cpp, dispatch in src/fate.cpp, buffer operations, terminal key definitions, rendering, configuration, makefile, build.sh and packaging/termux.yaml against this revision. Clarified empty-mark no-op behavior, Normal-mode navigation while marking, clipboard/undo boundaries, literal case-sensitive per-buffer search, reload/replace semantics, and configuration home lookup. README and manpage retain their existing canonical version references; only help copy changes in source.
+- The package-manager ownership check is separate from direct make installation. Use the same checkout for compilation, manifest metadata and the resulting artifact; inspect its package/version/architecture and confirm the installed binary is registered using DPKG.
+- The tracked build.sh at the audited commit still uses explicit actions and optional version advancement, with Termux packaging separate from installation. The maintainer subsequently requested a simpler local workflow: bare invocation runs SVF then compile/install; --termux runs SVF, compile, package and APT install; both log everything. That replacement is not confirmed in the audited remote tree. Reconcile build guidance with the actual replacement after it is integrated rather than claiming that the current tracked implementation already does it.
+- The roadmap retains its existing accepted future features. New suggestions are separately labeled for maintainer review: explicit replace-selection/cross-buffer clipboard choices, scoped find improvements, consistent navigation keys, saved-state and scalable undo, and terminal accessibility. These are not release requirements.
+- README/manpage and Help currently serve most user-facing documentation. The standardized dedicated docs suite is incomplete; avoid producing duplicate or speculative documents simply to fill filenames. Review scope and consolidate when asked.
+
+### Uncertainties
+
+This was static source/documentation inspection at the named Git revision. No on-device package installation, interactive Termux validation, or build/test execution was performed during the audit. The local replacement build script and final package version are not confirmed in this remote checkout. Validate the integrated candidate before release or reporting package ownership.
+
+### Divergence guardrails
+
+Preserve the existing feature/behavior boundary: no unapproved feature implementation, no changes to release state, no rewriting of historical notebook entries. Roadmap suggestions require separate maintainer acceptance. Do not interpret this documentation-only direct-development authorization as permission for future direct code commits. Keep Termux a first-class target and distinguish source-confirmed, CI-confirmed and device-reported behavior.
+
+### Model sign-off
+
+- **Model:** ChatGPT (Navi; exact public model identifier unavailable)
+- **Scope:** Source-backed documentation audit and recommendations; not a runtime verification or release approval.

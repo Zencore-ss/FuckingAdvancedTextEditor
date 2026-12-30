@@ -3,6 +3,9 @@
 #include "nanorc.h"
 #include "render.h"
 #include "palette.h"
+#include "pages.h"
+#include "paste.h"
+#include "keys.h"
 #include <ncurses.h>
 #include <glob.h>
 #include <sys/stat.h>
@@ -101,19 +104,30 @@ static void reload_nanorc(const Config& cfg) {
 }
 
 static bool prompt_line(const std::string& label, std::string& out) {
-    int H, W; getmaxyx(stdscr, H, W);
-    int y = H - 2;
     int p = get_pair(FATE_PEACH, FATE_BASE);
     out.clear();
     while (true) {
+        int H, W; getmaxyx(stdscr, H, W);
+        if (H < 3 || W < 1) return false;
+        const int y = H - 2;
+        const std::string text = label + out;
+        const auto start = text.size() >= static_cast<std::size_t>(W)
+            ? text.size() - static_cast<std::size_t>(W) + 1 : 0;
         attron(COLOR_PAIR(p));
         mvhline(y, 0, ' ', W);
-        mvaddstr(y, 0, (label + out).c_str());
+        mvaddnstr(y, 0, text.c_str() + start, W - 1);
         attroff(COLOR_PAIR(p));
-        move(y, std::min<int>(label.size() + out.size(), W - 1));
+        move(y, static_cast<int>(text.size() - start));
         refresh();
 
         int ch = getch();
+        if (ch == PASTE_BEGIN) {
+            const auto pasted = read_terminal_paste();
+            if (pasted && std::all_of(pasted->begin(), pasted->end(),
+                    [](unsigned char c) { return c >= 32 && c < 127; }))
+                out += *pasted;
+            continue;
+        }
         if (ch == 27 || ch == 3) return false;
         if (ch == '\n' || ch == '\r') return true;
         if (ch == KEY_BACKSPACE || ch == 127 || ch == 8) {
@@ -132,7 +146,12 @@ static bool save_buffer(Buffer& buf, std::string& message) {
     }
     if (!buf.save(name)) {
         const int error = errno;
-        message = std::string("Save failed: ") + std::strerror(error) + " (" + name + ")";
+        if (error == ELOOP)
+            message = "Save refused: symbolic link; open its target explicitly";
+        else if (error == EMLINK)
+            message = "Save refused: file has multiple hard links";
+        else
+            message = std::string("Save failed: ") + std::strerror(error) + " (" + name + ")";
         return false;
     }
     message = "Saved " + buf.filename;
@@ -152,369 +171,77 @@ static void inherit_indent(Buffer& buf, const Config& cfg, int src_line) {
 
 static void hard_wrap_line(Buffer& buf, const Config& cfg) {
     if (!cfg.hard_wrap || cfg.text_width < 8) return;
-    std::string& l = buf.lines[buf.cy];
-    if ((int)l.size() <= cfg.text_width) return;
-    int brk = -1;
-    for (int i = cfg.text_width; i > 0; --i) {
-        if (l[i] == ' ' || l[i] == '\t') { brk = i; break; }
-    }
-    if (brk <= 0) return;
-    int cursor_old = buf.cx;
-    std::string tail = l.substr(brk + 1);
-    l.resize(brk);
-    buf.lines.insert(buf.lines.begin() + buf.cy + 1, tail);
-    buf.cy += 1;
-    buf.cx = cursor_old > brk ? cursor_old - brk - 1 : 0;
-    buf.modified = true;
+    buf.hard_wrap(cfg.text_width);
+}
+
+static std::string toggle_mark(Buffer& buf) {
+    return buf.toggle_mark() ? "Mark set; move cursor to select text" : "Mark cleared";
+}
+static std::string cut_text(Buffer& buf) {
+    if (buf.has_mark()) return buf.cut_region() ? "Region cut" : "No marked text";
+    return buf.cut_line() ? "Line cut" : "Nothing to cut";
+}
+static std::string copy_text(Buffer& buf) {
+    if (buf.has_mark()) return buf.copy_region() ? "Region copied" : "No marked text";
+    buf.copy_line();
+    return "Line copied";
 }
 
 static std::string run_tool(Buffer& buf, const Config& cfg, TextTool tool) {
+    if (tool == TextTool::MarkRegion) return toggle_mark(buf);
+    if (tool == TextTool::Indent || tool == TextTool::Unindent) {
+        const bool remove = tool == TextTool::Unindent;
+        const bool region = buf.marked_region().has_value();
+        if (!buf.indent_lines(remove, cfg.tab_width, cfg.expand_tab)) return "No changes";
+        return std::string(region ? "Region " : "Line ") + (remove ? "unindented" : "indented");
+    }
     if (!buf.apply_tool(tool, cfg.tab_width)) return "No changes";
     if (tool == TextTool::Entab) return "Leading spaces converted to tabs";
     if (tool == TextTool::Detab) return "Tabs converted to spaces";
     return "Trailing whitespace removed";
 }
 
-static std::vector<std::string> wrap_text(const std::string& text, int width) {
-    std::vector<std::string> lines;
-    if (width < 1) return lines;
-
-    size_t pos = 0;
-    while (pos < text.size()) {
-        while (pos < text.size() && text[pos] == ' ') ++pos;
-        if (pos >= text.size()) break;
-
-        size_t end = std::min(pos + static_cast<size_t>(width), text.size());
-        if (end < text.size()) {
-            size_t split = text.rfind(' ', end);
-            if (split != std::string::npos && split >= pos)
-                end = split;
-        }
-        if (end == pos) end = std::min(pos + static_cast<size_t>(width), text.size());
-
-        lines.push_back(text.substr(pos, end - pos));
-        pos = end;
-    }
-    if (lines.empty()) lines.emplace_back();
-    return lines;
+static void tools_menu(Buffer& buf, const Config& cfg, std::string& message) {
+    if (auto tool = choose_tool(message, buf.has_mark()))
+        message = run_tool(buf, cfg, *tool);
 }
 
-static void show_help() {
-    static const std::vector<std::string> text = {
-        "INSERT mode (default):",
-        "  ^S              Save",
-        "  ^X              Close buffer (^X again discards edits)",
-        "  ^K              Cut line",
-        "  ^U              Paste line",
-        "  ^F              Search",
-        "  ^G              This help (any mode)",
-        "  F2              Settings and buffer tools (any mode)",
-        "  F2 > Soft wrap  Wrap the display without editing the file",
-        "  Esc             Enter NORMAL mode",
-        "  Tab             Insert spaces or a tab, per settings",
-        "",
-        "NORMAL mode (after Esc):",
-        "  i a A I o O     Enter INSERT mode",
-        "  h j k l         Move cursor",
-        "  w b             Word forward / backward",
-        "  0 $             Line start / end",
-        "  gg G            File start / end",
-        "  x               Delete character",
-        "  dd              Cut line",
-        "  yy              Copy line",
-        "  p               Paste line",
-        "  u               Undo",
-        "  ^R              Redo",
-        "  ^S ^X ^F        Save / Exit / Search (work here too)",
-        "  n N             Next / previous search match",
-        "",
-        "Commands (: prompt):",
-        "  :w              Save (prompts for a name if needed)",
-        "  :q              Close if saved",
-        "  :q!             Discard edits and close this buffer",
-        "  :wq  :x         Close only after a successful save",
-        "  :e <file>       Open file (no argument reloads)",
-        "  :e!             Discard changes and reload",
-        "  :syntax on|off  Toggle syntax highlighting",
-        "  :syntax <name>  Force syntax (auto = detect again)",
-        "  :entab          Convert indentation to tabs",
-        "  :detab          Expand every tab to spaces",
-        "  :trim           Remove trailing whitespace",
-        "  :config         Settings menu",
-        "  :help           This help",
-        "",
-        "Buffers (fate file1 file2 ...):",
-        "  F3 / F4         Next / previous buffer",
-        "  :n  :prev       Same via the : prompt",
-        "  ^X  :q          Close current buffer (quit on the last)",
-        "",
-        "q or Esc closes help. j/k or Up/Down scroll vertically.",
-        "PgUp/PgDn move by page. Ctrl-C cancels.",
-    };
-
-    int top = 0;
-    int last_width = 0;
-    std::vector<std::string> rows;
-    std::vector<int> source_lines;
-    bool running = true;
-    while (running) {
-        int H, W;
-        getmaxyx(stdscr, H, W);
-        int wh = H - 2;
-        int ww = W - 2;
-        if (wh > 24) wh = 24;
-        if (ww > 76) ww = 76;
-
-        if (wh < 6 || ww < 16) {
-            erase();
-            mvaddnstr(0, 0, "Terminal too small for help. Resize or press q to close.", W);
-            refresh();
-            int ch = getch();
-            if (ch == 'q' || ch == 27 || ch == 3) running = false;
-            continue;
-        }
-
-        const int width = ww - 2;
-        if (width != last_width) {
-            // Keep the top help entry in view when the keyboard changes size.
-            const int anchor = source_lines.empty() ? 0 : source_lines[top];
-            rows.clear();
-            source_lines.clear();
-            for (int i = 0; i < static_cast<int>(text.size()); ++i) {
-                if (i == anchor) top = static_cast<int>(rows.size());
-                std::string entry = text[i];
-                if (width < 48 && entry.compare(0, 2, "  ") == 0) {
-                    // Collapse alignment padding, keeping every word of the entry.
-                    const auto separator = entry.find("  ", 2);
-                    if (separator != std::string::npos)
-                        entry.replace(separator, entry.find_first_not_of(' ', separator) - separator, "  ");
-                }
-                for (const auto& part : wrap_text(entry, width)) {
-                    rows.push_back(part);
-                    source_lines.push_back(i);
-                }
-            }
-            last_width = width;
-        }
-        const int visible_rows = wh - 2;
-        const int max_top = std::max(0, static_cast<int>(rows.size()) - visible_rows);
-        top = std::min(top, max_top);
-
-        int wy = (H - wh) / 2;
-        int wx = (W - ww) / 2;
-        WINDOW* win = newwin(wh, ww, wy, wx);
-        if (!win) return;
-        keypad(win, TRUE);
-        wbkgd(win, COLOR_PAIR(get_pair(FATE_TEXT, FATE_SURFACE)));
-        werase(win);
-        box(win, 0, 0);
-
-        int title_pair = get_pair(FATE_MAUVE, FATE_SURFACE);
-        wattron(win, COLOR_PAIR(title_pair) | A_BOLD);
-        mvwaddstr(win, 0, 2, " fate help ");
-        wattroff(win, COLOR_PAIR(title_pair) | A_BOLD);
-
-        for (int row = 1; row < wh - 1; ++row) {
-            int i = top + row - 1;
-            if (i >= static_cast<int>(rows.size())) break;
-            mvwaddnstr(win, row, 1, rows[i].c_str(), width);
-        }
-        mvwaddstr(win, wh - 1, 2, width >= 23 ? " j/k scroll  q close " : " q close ");
-        wrefresh(win);
-
-        int ch = wgetch(win);
-        delwin(win);
-        if (ch == 27 || ch == 'q' || ch == 3) running = false;
-        else if (ch == KEY_UP || ch == 'k') { if (top > 0) --top; }
-        else if (ch == KEY_DOWN || ch == 'j') { if (top < max_top) ++top; }
-        else if (ch == KEY_PPAGE) top = std::max(0, top - visible_rows);
-        else if (ch == KEY_NPAGE) top = std::min(max_top, top + visible_rows);
-        else if (ch == KEY_HOME) top = 0;
-        else if (ch == KEY_END) top = max_top;
-        else if (ch == KEY_RESIZE) {
-            clearok(stdscr, TRUE);
-            erase();
-            refresh();
-        }
-    }
-    touchwin(stdscr);
-    refresh();
-}
-
-static void config_menu(Config& cfg, Buffer& buf, std::string& message) {
+static void config_menu(Config& cfg, std::string& message) {
+    PageCursor cursor;
     enum { SoftWrap = 6, TextWidth, SyntaxChoice, Mouse, ReloadSyntax,
-           Entab, Detab, Trim, SaveSettings, CloseMenu, N };
-    const char* items[] = {
-        "Tab width",
-        "Line numbers",
-        "Auto-indent",
-        "Syntax highlighting",
-        "Tab key inserts",
-        "Hard wrap",
-        "Soft wrap",
-        "Text width",
-        "Syntax",
-        "Mouse",
-        "Reload nanorc",
-        "Tools / Entab",
-        "Tools / Detab",
-        "Tools / Trim",
-        "Save settings",
-        "Close",
-    };
-    const char* descriptions[] = {
-        "Number of columns inserted by a Tab when spaces are selected.",
-        "Show or hide the line-number gutter beside the document.",
-        "Copy leading whitespace when creating a new line.",
-        "Enable or disable syntax matching and color highlighting.",
-        "Choose spaces or a literal tab character for the Tab key.",
-        "Split document lines at the configured text width while editing.",
-        "Display long lines across rows without inserting line breaks. Hard wrap is independent.",
-        "Column limit for hard wrapping. Soft wrap uses the screen width.",
-        "Select a loaded syntax definition, or Auto for filename detection.",
-        "Enable or disable mouse reporting and pointer navigation.",
-        "Reload syntax definitions from the application syntax directory.",
-        "Convert indentation to tabs in the entire current buffer.",
-        "Expand every tab to spaces in the entire current buffer.",
-        "Remove trailing spaces and tabs from the entire current buffer.",
-        "Write the current settings to ~/.config/fate/fate.conf.",
-        "Close this menu and return to the editor.",
-    };
-    static_assert(sizeof(items) / sizeof(*items) == N);
-    static_assert(sizeof(descriptions) / sizeof(*descriptions) == N);
-    bool confirm_tool = false;
-    int sel = 0;
-    int top = 0;
-    std::string feedback;
+           SaveSettings, CloseMenu };
+    Menu menu{{
+        {"Tab width", "Spaces per expanded Tab and columns per tab stop. Sets the indent/unindent width."},
+        {"Line numbers", "Show or hide the line-number gutter beside the document."},
+        {"Auto-indent", "Copy leading whitespace when creating a new line."},
+        {"Syntax highlighting", "Enable or disable syntax matching and color highlighting."},
+        {"Tab key inserts", "Choose spaces or a literal tab character for the Tab key."},
+        {"Hard wrap", "Split at a space or tab at or before the configured byte limit while typing. Does not affect bracketed paste."},
+        {"Soft wrap", "Display long lines across rows without inserting line breaks. Hard wrap is independent."},
+        {"Text width", "Byte limit for hard wrapping. Soft wrap uses the screen width."},
+        {"Syntax", "Select a loaded syntax definition, or Auto for filename detection."},
+        {"Mouse", "Enable or disable mouse reporting and pointer navigation."},
+        {"Reload nanorc", "Reload syntax definitions from the application syntax directory."},
+        {"Save settings", "Settings apply immediately. Write them now to ~/.config/fate/fate.conf; normal exit also saves."},
+        {"Close", "Close this menu and return to the editor."},
+    }};
+    auto& feedback = menu.feedback;
     bool running = true;
-
     while (running) {
-        int H, W;
-        getmaxyx(stdscr, H, W);
-        const int mw = std::min(58, W - 2);
-        if (mw < 30 || H < 9) {
-            erase();
-            mvaddnstr(0, 0, "Terminal too small for settings. Resize or press q to close.", W);
-            refresh();
-            const int ch = getch();
-            if (ch == 'q' || ch == 27 || ch == 3) running = false;
-            continue;
-        }
-
-        const int detail_width = mw - 2;
-        const std::string detail = feedback.empty()
-            ? descriptions[sel] : feedback;
-        const std::vector<std::string> detail_lines = wrap_text(detail, detail_width);
-        const int detail_rows = static_cast<int>(detail_lines.size());
-        const int max_height = H - 2;
-        const int visible_rows = std::min<int>(N, max_height - detail_rows - 5);
-        if (visible_rows < 1) {
-            erase();
-            mvaddnstr(0, 0, "Terminal too small to display settings and full descriptions.", W);
-            mvaddnstr(1, 0, "Resize or press q to close.", W);
-            refresh();
-            const int ch = getch();
-            if (ch == 'q' || ch == 27 || ch == 3) running = false;
-            continue;
-        }
-
-        const int mh = visible_rows + detail_rows + 5;
-        if (sel < top) top = sel;
-        if (sel >= top + visible_rows) top = sel - visible_rows + 1;
-        top = std::max(0, std::min(top, N - visible_rows));
-
-        const int my = (H - mh) / 2;
-        const int mx = (W - mw) / 2;
-        WINDOW* win = newwin(mh, mw, my, mx);
-        if (!win) return;
-        keypad(win, TRUE);
-        wbkgd(win, COLOR_PAIR(get_pair(FATE_TEXT, FATE_SURFACE)));
-        werase(win);
-        box(win, 0, 0);
-
-        const int title_pair = get_pair(FATE_MAUVE, FATE_SURFACE);
-        wattron(win, COLOR_PAIR(title_pair) | A_BOLD);
-        mvwaddstr(win, 0, 2, " fate settings ");
-        wattroff(win, COLOR_PAIR(title_pair) | A_BOLD);
-
-        for (int row = 0; row < visible_rows; ++row) {
-            const int i = top + row;
-            if (i >= N) break;
-            const int y = row + 1;
-            const int pair = (i == sel)
-                ? get_pair(FATE_BASE, FATE_LAVENDER)
-                : get_pair(FATE_TEXT, FATE_SURFACE);
-            wattron(win, COLOR_PAIR(pair));
-            std::string label = (i == sel) ? "▶ " : "  ";
-            label += items[i];
-            mvwaddnstr(win, y, 1, label.c_str(), mw - 2);
-            wattroff(win, COLOR_PAIR(pair));
-
-            std::string val;
-            if (i == 0) val = std::to_string(cfg.tab_width);
-            if (i == 1) val = cfg.line_numbers ? "[on]" : "[off]";
-            if (i == 2) val = cfg.auto_indent ? "[on]" : "[off]";
-            if (i == 3) val = cfg.syntax_on ? "[on]" : "[off]";
-            if (i == 4) val = cfg.expand_tab ? "[spaces]" : "[tab char]";
-            if (i == 5) val = cfg.hard_wrap ? "[on]" : "[off]";
-            if (i == SoftWrap) val = cfg.soft_wrap ? "[on]" : "[off]";
-            if (i == TextWidth) val = std::to_string(cfg.text_width);
-            if (i == SyntaxChoice) val = cfg.syntax_name.empty() ? "[auto]"
-                              : "[" + cfg.syntax_name + "]";
-            if (i == Mouse) val = cfg.mouse ? "[on]" : "[off]";
-            if (!val.empty() && static_cast<int>(val.size()) < mw - 3) {
-                const int vp = get_pair(FATE_TEAL, FATE_SURFACE);
-                wattron(win, COLOR_PAIR(vp) | A_BOLD);
-                mvwaddnstr(win, y, mw - 2 - static_cast<int>(val.size()),
-                           val.c_str(), static_cast<int>(val.size()));
-                wattroff(win, COLOR_PAIR(vp) | A_BOLD);
-            }
-        }
-
-        const int divider_y = visible_rows + 1;
-        mvwhline(win, divider_y, 1, ACS_HLINE, mw - 2);
-
-        const int detail_pair = get_pair(FATE_SUBTEXT, FATE_SURFACE);
-        wattron(win, COLOR_PAIR(detail_pair));
-        for (int row = 0; row < detail_rows; ++row)
-            mvwaddnstr(win, visible_rows + 2 + row, 1,
-                       detail_lines[row].c_str(), detail_width);
-        wattroff(win, COLOR_PAIR(detail_pair));
-
-        const std::string keys = confirm_tool ? "y apply  other key cancel"
-            : detail_width >= 42
-            ? "Arrows move/change  Enter apply  Esc close"
-            : "Arrows  Enter OK  Esc close";
-        const int hint_pair = get_pair(FATE_PEACH, FATE_SURFACE);
-        wattron(win, COLOR_PAIR(hint_pair));
-        mvwaddnstr(win, mh - 2, 1, keys.c_str(), detail_width);
-        wattroff(win, COLOR_PAIR(hint_pair));
-        touchwin(stdscr);
-        wnoutrefresh(stdscr);
-        wrefresh(win);
-
-        const int ch = wgetch(win);
-        delwin(win);
-        if (confirm_tool && ch != KEY_RESIZE) {
-            confirm_tool = false;
-            if (ch == 'y' || ch == 'Y') {
-                const auto tool = sel == Entab ? TextTool::Entab
-                                : sel == Detab ? TextTool::Detab : TextTool::Trim;
-                message = run_tool(buf, cfg, tool);
-                break;
-            }
-            feedback = "Tool cancelled";
-            message = feedback;
-            continue;
-        }
-        if (ch == 27 || ch == 'q' || ch == 3) running = false;
-        else if (ch == KEY_RESIZE) {
-            clearok(stdscr, TRUE);
-            erase();
-            refresh();
-        }
-        else if (ch == KEY_UP) { sel = (sel - 1 + N) % N; feedback.clear(); }
-        else if (ch == KEY_DOWN) { sel = (sel + 1) % N; feedback.clear(); }
+        menu.items[0].value = std::to_string(cfg.tab_width);
+        menu.items[1].value = cfg.line_numbers ? "[on]" : "[off]";
+        menu.items[2].value = cfg.auto_indent ? "[on]" : "[off]";
+        menu.items[3].value = cfg.syntax_on ? "[on]" : "[off]";
+        menu.items[4].value = cfg.expand_tab ? "[spaces]" : "[tab char]";
+        menu.items[5].value = cfg.hard_wrap ? "[on]" : "[off]";
+        menu.items[SoftWrap].value = cfg.soft_wrap ? "[on]" : "[off]";
+        menu.items[TextWidth].value = std::to_string(cfg.text_width);
+        menu.items[SyntaxChoice].value = cfg.syntax_name.empty() ? "[auto]"
+            : "[" + cfg.syntax_name + "]";
+        menu.items[Mouse].value = cfg.mouse ? "[on]" : "[off]";
+        const int ch = menu.read_key(" FATE  /  Settings", " Arrows  Enter apply  Esc back");
+        const int sel = menu.selected;
+        if (ch == ERR || ch == 27 || ch == 'q' || ch == 3) running = false;
         else if (ch == KEY_LEFT || ch == KEY_RIGHT) {
             const int dir = (ch == KEY_RIGHT) ? 1 : -1;
             if (sel == 0) {
@@ -542,7 +269,7 @@ static void config_menu(Config& cfg, Buffer& buf, std::string& message) {
                                                                    : cfg.syntax_name);
             }
         }
-        else if (ch == '\n' || ch == KEY_ENTER) {
+        else if (ch == '\n' || ch == '\r' || ch == KEY_ENTER) {
             switch (sel) {
             case 1:
                 cfg.line_numbers = !cfg.line_numbers;
@@ -579,12 +306,6 @@ static void config_menu(Config& cfg, Buffer& buf, std::string& message) {
                 reload_nanorc(cfg);
                 feedback = g_nanorc_status;
                 break;
-            case Entab:
-            case Detab:
-            case Trim:
-                confirm_tool = true;
-                feedback = std::string(items[sel]) + " - " + descriptions[sel] + " Apply now?";
-                break;
             case SaveSettings:
                 feedback = save_config(cfg) ? "Settings saved to ~/.config/fate/fate.conf"
                                              : "Could not save settings. Check the account home and permissions.";
@@ -594,11 +315,9 @@ static void config_menu(Config& cfg, Buffer& buf, std::string& message) {
                 break;
             }
         }
-        if (!confirm_tool && !feedback.empty()) message = feedback;
+        if (!feedback.empty()) message = feedback;
     }
     apply_mouse(cfg);
-    touchwin(stdscr);
-    refresh();
 }
 
 static void close_buffer(std::vector<Buffer>& buffers, size_t& cur, bool& running) {
@@ -614,11 +333,35 @@ int main(int argc, char** argv) {
     noecho();
     keypad(stdscr, TRUE);
     set_escdelay(25);
+    // Do not let queued input interrupt terminal updates before cursor placement.
+    typeahead(-1);
+    // Decode Alt shortcuts before treating a standalone Esc as Normal mode.
+    define_key("\033c", KEY_F(2)); // Alt+C
+    define_key("\033t", KEY_F(5)); // Alt+T
+    define_key("\033[1;3C", KEY_F(3));
+    define_key("\033[1;3D", KEY_F(4));
+    register_editing_keys();
     curs_set(1);
     palette_init();
     bkgd(COLOR_PAIR(get_pair(FATE_TEXT, FATE_BASE)));
 
     std::vector<Buffer> buffers;
+    std::string open_error;
+    const auto open_initial = [&](const std::string& path) {
+        Buffer b;
+        if (b.load(path)) {
+            buffers.push_back(std::move(b));
+            return;
+        }
+        // An unreadable existing file must never become an empty named buffer.
+        struct stat existing {};
+        if (lstat(path.c_str(), &existing) != 0 && errno == ENOENT) {
+            b.filename = path;
+            buffers.push_back(std::move(b));
+        } else {
+            open_error = "Unable to open " + path;
+        }
+    };
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         struct stat st;
@@ -631,29 +374,27 @@ int main(int argc, char** argv) {
                     std::string p = g.gl_pathv[k];
                     struct stat pst;
                     if (stat(p.c_str(), &pst) == 0 && S_ISDIR(pst.st_mode)) continue;
-                    Buffer b;
-                    if (!b.load(p)) b.filename = p;
-                    buffers.push_back(std::move(b));
+                    open_initial(p);
                 }
                 globfree(&g);
                 continue;
             }
             globfree(&g);
         }
-        Buffer b;
-        if (!b.load(arg)) b.filename = arg;
-        buffers.push_back(std::move(b));
+        open_initial(arg);
     }
     if (buffers.empty()) buffers.push_back(Buffer());
 
+    const bool bracketed_paste = enable_terminal_paste();
     Config cfg = load_config();
     apply_mouse(cfg);
     reload_nanorc(cfg);
 
     Mode mode = MODE_INSERT;
-    std::string message = "Welcome to FATE  ·  ^S save  ·  ^X exit  ·  F2 config";
+    std::string message = "Welcome to FATE  ·  ^S save  ·  ^X exit  ·  Alt+C config  ·  Alt+T tools";
     if (buffers.size() > 1)
-        message = std::to_string(buffers.size()) + " files  ·  F3/F4 switch  ·  ^X closes one";
+        message = std::to_string(buffers.size()) + " files  ·  ^N next  ^P previous  ·  ^X closes one";
+    if (!open_error.empty()) message = open_error;
     std::string prompt;
 
     bool running = true;
@@ -683,6 +424,20 @@ int main(int argc, char** argv) {
 
         int ch = getch();
         if (ch == KEY_RESIZE) continue;
+        if (ch == PASTE_BEGIN) {
+            const auto pasted = read_terminal_paste();
+            if (confirm_discard) {
+                confirm_discard = false;
+                message = "Close cancelled; paste ignored";
+            } else if (!pasted) message = "Incomplete or oversized paste rejected";
+            else if (mode != MODE_INSERT || view.rows.empty())
+                message = "Paste requires visible Insert mode";
+            else {
+                buf.insert_text(*pasted);
+                message = "Pasted clipboard text";
+            }
+            continue;
+        }
         if (confirm_discard) {
             confirm_discard = false;
             if (ch == 24) {
@@ -703,14 +458,15 @@ int main(int argc, char** argv) {
             }
             continue;
         }
-        if (ch == KEY_F(2)) { config_menu(cfg, buf, message); continue; }
-        if (ch == KEY_F(3)) {
+        if (ch == KEY_F(2)) { config_menu(cfg, message); continue; }
+        if (ch == KEY_F(5)) { tools_menu(buf, cfg, message); continue; }
+        if (ch == KEY_F(3) || ch == 14) {                      // Alt+Right / ^N
             cur = (cur + 1) % buffers.size();
             message = "Buffer " + std::to_string(cur + 1) + "/" +
                       std::to_string(buffers.size()) + ": " + buffers[cur].filename;
             continue;
         }
-        if (ch == KEY_F(4)) {
+        if (ch == KEY_F(4) || ch == 16) {                      // Alt+Left / ^P
             cur = (cur + buffers.size() - 1) % buffers.size();
             message = "Buffer " + std::to_string(cur + 1) + "/" +
                       std::to_string(buffers.size()) + ": " + buffers[cur].filename;
@@ -733,11 +489,8 @@ int main(int argc, char** argv) {
         }
 
         if (ch == 27) {
-            timeout(25);
-            int c2 = getch();
-            timeout(-1);
+            if (buf.has_mark()) { buf.clear_mark(); message = "Mark cleared"; continue; }
             if (mode == MODE_INSERT) { mode = MODE_NORMAL; message = "-- NORMAL --"; }
-            if (c2 != ERR) ungetch(c2);
             continue;
         }
 
@@ -746,9 +499,32 @@ int main(int argc, char** argv) {
             continue;
         }
 
+        if (view.rows.empty()) {
+            message = "Resize terminal to edit";
+            continue;
+        }
+
+        if (ch == FATE_CTRL_HOME) { buf.move_file_start(); continue; }
+        if (ch == FATE_CTRL_END) { buf.move_file_end(); continue; }
+        if (ch == FATE_MARK) { message = toggle_mark(buf); continue; }
+        if (ch == FATE_COPY) { message = copy_text(buf); continue; }
+        if (ch == FATE_INDENT || (ch == '\t' && buf.marked_region())) {
+            message = run_tool(buf, cfg, TextTool::Indent);
+            continue;
+        }
+        if (ch == FATE_UNINDENT) {
+            message = run_tool(buf, cfg, TextTool::Unindent);
+            continue;
+        }
+        if (ch == FATE_DELETE_REGION) {
+            message = buf.delete_region() ? "Region deleted" : "No marked text";
+            continue;
+        }
+        if (ch == 11) { message = cut_text(buf); continue; }          // ^K
+        if (ch == 21) { message = buf.paste_clip() ? "Pasted" : "Clipboard empty"; continue; } // ^U
+        // A marked region is never implicitly replaced or deleted by typing.
+
         if (mode == MODE_INSERT) {
-            if (ch == 11) { buf.push_undo(); buf.cut_line();   message = "Line cut";   continue; }
-            if (ch == 21) { buf.push_undo(); buf.paste_clip(); message = "Pasted";     continue; }
             if (ch == 6)  {                                    // ^F
                 std::string q;
                 if (prompt_line("Search: ", q) && !q.empty()) {
@@ -786,6 +562,16 @@ int main(int argc, char** argv) {
             }
         }
         else if (mode == MODE_NORMAL) {
+            if (buf.has_mark()) {
+                if (ch == KEY_UP) { view.move_vertical(buf, cfg, -1); continue; }
+                if (ch == KEY_DOWN) { view.move_vertical(buf, cfg, 1); continue; }
+                if (ch == KEY_LEFT) { buf.move_left(); continue; }
+                if (ch == KEY_RIGHT) { buf.move_right(); continue; }
+                if (ch == KEY_HOME) { buf.move_line_start(); continue; }
+                if (ch == KEY_END) { buf.move_line_end(); continue; }
+                if (ch == KEY_PPAGE) { view.move_vertical(buf, cfg, -edit_h); continue; }
+                if (ch == KEY_NPAGE) { view.move_vertical(buf, cfg, edit_h); continue; }
+            }
             switch (ch) {
             case 6: {
                 std::string q;
@@ -816,13 +602,16 @@ int main(int argc, char** argv) {
             case '0': buf.move_line_start();break;
             case '$': buf.move_line_end();  break;
             case 'G': buf.move_file_end();  break;
-            case 'g': { int c2 = getch(); if (c2 == 'g') buf.move_file_start(); } break;
+            case 'g': { int c2 = getch(); if (c2 == PASTE_BEGIN || c2 >= FATE_CTRL_HOME) ungetch(c2);
+                        else if (c2 == 'g') buf.move_file_start(); } break;
             case 'x': buf.push_undo(); buf.delete_char();    break;
-            case 'd': { int c2 = getch(); if (c2 == 'd') {
-                            buf.push_undo(); buf.cut_line(); } } break;
-            case 'y': { int c2 = getch(); if (c2 == 'y')
-                            buf.clipboard = buf.line(); } break;
-            case 'p': buf.push_undo(); buf.paste_clip();     break;
+            case 'd': { int c2 = getch(); if (c2 == PASTE_BEGIN || c2 >= FATE_CTRL_HOME) ungetch(c2);
+                        else if (c2 == 'd') {
+                            message = cut_text(buf); } } break;
+            case 'y': { int c2 = getch(); if (c2 == PASTE_BEGIN || c2 >= FATE_CTRL_HOME) ungetch(c2);
+                        else if (c2 == 'y')
+                            message = copy_text(buf); } break;
+            case 'p': message = buf.paste_clip() ? "Pasted" : "Clipboard empty"; break;
             case 'u': message = buf.undo() ? "Undo" : "Nothing to undo"; break;
             case 18:  message = buf.redo() ? "Redo" : "Nothing to redo"; break;
             case 'n': if (g_last_search.empty()) message = "No previous search";
@@ -857,7 +646,8 @@ int main(int argc, char** argv) {
                                   std::to_string(buffers.size()) + ": " +
                                   buffers[cur].filename;
                     } else if (cmd == "help") show_help();
-                    else if (cmd == "config") config_menu(cfg, buf, message);
+                    else if (cmd == "config") config_menu(cfg, message);
+                    else if (cmd == "tools") tools_menu(buf, cfg, message);
                     else if (cmd == "syntax on") {
                         cfg.syntax_on = true;
                         reload_nanorc(cfg);
@@ -886,6 +676,8 @@ int main(int argc, char** argv) {
                             message = "Unknown syntax: " + name;
                         }
                     }
+                    else if (cmd == "indent") message = run_tool(buf, cfg, TextTool::Indent);
+                    else if (cmd == "unindent") message = run_tool(buf, cfg, TextTool::Unindent);
                     else if (cmd == "trim") message = run_tool(buf, cfg, TextTool::Trim);
                     else if (cmd == "detab") message = run_tool(buf, cfg, TextTool::Detab);
                     else if (cmd == "entab") message = run_tool(buf, cfg, TextTool::Entab);
@@ -931,7 +723,9 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (bracketed_paste) disable_terminal_paste();
     endwin();
-    save_config(cfg);
+    if (!save_config(cfg))
+        std::fputs("FATE: could not save settings to account home.\n", stderr);
     return 0;
 }

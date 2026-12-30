@@ -18,8 +18,10 @@ jobs:
         run: git diff --check
       - name: Verify syntax define survives caller CXXFLAGS
         run: make -n CXXFLAGS='-O2 -std=c++17 -Wall -Wextra -Wpedantic -Werror' | grep -F -- '-DFATE_SYNTAX_DIR='
-      - name: Build
-        run: make
+      - name: Forced rebuild
+        run: make -B fate
+      - name: Test build dispatcher
+        run: sh tests/build_test.sh
       - name: Check man page renders
         run: groff -man -Tutf8 -ww fate.1 > /dev/null
       - name: Install to staging
