@@ -446,6 +446,21 @@ ID. Changing HOME or XDG_CONFIG_HOME does not redirect its settings.
 .B TERM
 Should be set to a terminal description with color support, such as
 .IR xterm-256color .
+.SH BUILD AND INSTALLATION
+From the source checkout, run
+.B ./build.sh
+to synchronize the version with SemVer Forge, compile, and install directly.
+On Termux,
+.B ./build.sh \-\-termux
+synchronizes the version, compiles, creates the Debian package in the
+repository, and installs it with APT. Both commands run
+.B svf next \-\-yes
+and
+.B svf sync \-\-yes
+before compilation. This can update the configured version targets,
+changelog, and versioning baseline. Build output and errors are appended to
+.IR build.log .
+Direct installation is not package-manager registration.
 .SH LIMITATIONS
 Direct typing and prompts accept printable ASCII; bracketed paste
 preserves UTF-8 bytes. Movement and deletion preserve valid UTF-8 code

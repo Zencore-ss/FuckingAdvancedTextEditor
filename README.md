@@ -63,42 +63,41 @@ are required.
 
 ### Developer build and packaging
 
-Run `./build.sh` to choose an action interactively. It detects the Termux
-installation prefix and offers a native Termux package on that platform.
-The script does not clone, pull, install dependencies, or change the version
-by default.
+From the repository root:
 
-    ./build.sh --build
-    ./build.sh --install
-    ./build.sh --termux
-    ./build.sh --build --yes
+    ./build.sh          # Synchronize version, compile and install directly
+    ./build.sh --termux # Synchronize version, compile, package and install with APT
 
-`--build` rebuilds the checkout binary, `--install` builds and installs
-under `PREFIX` (default `/usr/local`), and `--termux` builds a native
-`.deb` without installing it. `--package` selects the native packaging
-backend (currently Termux only). Each action asks for confirmation unless
-`--yes` is supplied. Non-interactive builds require an explicit action
-and `--yes`. Approved build output and errors are streamed live and appended
-to `build.log` using Bash and `tee`; a failed build returns a nonzero exit status.
+Both commands automatically run `svf next --yes` and `svf sync --yes`
+before building. These commands can update the version, changelog and Git
+history boundary. A nonzero exit status aborts the build. Output and errors
+are streamed live and appended to `build.log`.
 
-Termux packaging requires `termux-create-package` 0.12.0 or later
-and `dpkg` in addition to the normal build dependencies. The manifest
-is `packaging/termux.yaml`. The script stages the installation with
-`make install DESTDIR=...`, includes both license files, and produces
-`fate_VERSION_ARCH.deb` in the repository. The package uses the checkout's
-`VERSION` and the architecture reported by `dpkg`.
+The Termux path requires `termux-create-package` 0.12.0 or later, APT,
+and DPKG. It compiles the executable with the installed syntax path, uses
+the repository-relative sources declared in `packaging/termux.yaml`, and
+creates `fate_VERSION_ARCH.deb` directly in the repository before installing
+it with APT. The manifest currently targets aarch64, and its version is a
+SemVer Forge synchronization target. No temporary staging directory is used.
+
+For manual builds, the equivalent Termux pipeline is:
+
+    svf next --yes
+    svf sync --yes
+    make -B fate FATE_SYNTAX_DIR="$PREFIX/share/fate/syntax"
+    termux-create-package packaging/termux.yaml
+    apt-get install --reinstall -y "./fate_$(cat VERSION)_$(dpkg --print-architecture).deb"
+
+Inspect the package and verify ownership with:
 
     dpkg-deb -f "./fate_$(cat VERSION)_$(dpkg --print-architecture).deb" Package Version Architecture
-    apt install "./fate_$(cat VERSION)_$(dpkg --print-architecture).deb"
     dpkg -S "$PREFIX/bin/fate"
 
-Build and inspect the package from the same checkout as its binary and
-manifest. A direct `make install` copies files without registering a package
-with DPKG; use APT to install the `.deb` for package-manager ownership.
+A direct `make install` copies files without registering a package with
+DPKG. GitHub CI uses Make and mock build-dispatcher tests; real SVF and
+package installation are not CI dependencies. Other packaging backends,
+including Arch PKGBUILD, are not yet provided.
 
-Other packaging backends, including Arch PKGBUILD, are not yet provided.
-
-To explicitly request a version bump before a build, add `--bump-version`.
 Versioning is owned by SemVer Forge - the `VERSION` file is never bumped by
 hand: https://github.com/Zencore-ss/semver-forge
 

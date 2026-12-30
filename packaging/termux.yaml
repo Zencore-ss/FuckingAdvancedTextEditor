@@ -1,4 +1,4 @@
-# VERSION and Architecture are supplied by build.sh from the checkout and dpkg.
+# Version is synchronized by SemVer Forge; Architecture specifies the package target.
 control:
   Package: fate
   Version: 0.9.0
