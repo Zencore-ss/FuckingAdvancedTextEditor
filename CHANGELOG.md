@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.9.1]
+
+### Fixes
+
+- align build pipeline with repository-root Termux packaging (e5660312)
+
+### Documentation
+
+- append development documentation audit to notebook (934571b4)
+- record proposed FATE roadmap improvements (e65b6212)
+- clarify package manager installation verification (5dd21a3e)
+- synchronize editor controls and limitations (8ed11bda)
+
+### Maintenance
+
+- Remove test build dispatcher from CI workflow (411fa77a)
+
+
 ## [0.9.0]
 
 ### Features
