@@ -1,0 +1,38 @@
+{
+  "SCHEMA_VERSION": 1,
+  "PROJECT": {
+    "NAME": "project",
+    "VERSION": "0.1.0",
+    "DESCRIPTION": "project project",
+    "LICENSE": "unknown"
+  },
+  "BUILD": {
+    "LANGUAGE": "unknown",
+    "SYSTEM": "unknown"
+  },
+  "DEPENDENCIES": {
+    "BUILD": [],
+    "RUNTIME": [],
+    "OPTIONAL": []
+  },
+  "TARGETS": {
+    "DEBIAN": {
+      "ENABLED": true
+    },
+    "ARCH": {
+      "ENABLED": true
+    },
+    "APPIMAGE": {
+      "ENABLED": true
+    },
+    "RPM": {
+      "ENABLED": true,
+      "RELEASE": "1"
+    }
+  },
+  "PACKAGING": {
+    "GENERATE_ONLY": true,
+    "VALIDATE_ARTIFACTS": true,
+    "OUTPUT_DIRECTORY": "dist"
+  }
+}

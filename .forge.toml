@@ -1,0 +1,6 @@
+# Master config shared by all forges; generated and owned by ProForge.
+# Each forge keeps its own config for forge-specific settings.
+[project]
+name = "project"
+description = "project project"
+license = "unknown"
